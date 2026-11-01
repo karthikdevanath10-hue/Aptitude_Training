@@ -9,8 +9,12 @@ const analyticsRouter = require('./routes/analytics');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Initialize SQLite database & tables
-initDatabase();
+// Initialize SQLite database & tables if available locally
+try {
+  initDatabase();
+} catch (e) {
+  console.warn('Init notice:', e.message);
+}
 
 // Middleware
 app.use(cors());

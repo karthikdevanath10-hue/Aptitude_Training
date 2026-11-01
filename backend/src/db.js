@@ -2,13 +2,24 @@ const Database = require('better-sqlite3');
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
 
-const dbPath = path.join(__dirname, '..', 'data.db');
-const db = new Database(dbPath);
-
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+let Database;
+let db;
+try {
+  Database = require('better-sqlite3');
+  const dbPath = path.join(__dirname, '..', 'data.db');
+  db = new Database(dbPath);
+  db.pragma('journal_mode = WAL');
+  db.pragma('foreign_keys = ON');
+} catch (e) {
+  console.warn('Native SQLite driver not available in this environment. Falling back to Supabase/cloud mode:', e.message);
+}
 
 function initDatabase() {
+  if (!db) {
+    console.log('Skipping local SQLite init - running in cloud/Supabase mode.');
+    return;
+  }
+
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,

@@ -1,0 +1,21 @@
+{
+  "name": "placement-prep",
+  "version": "1.0.0",
+  "description": "Campus Placement Aptitude Training Platform",
+  "scripts": {
+    "dev:frontend": "cd frontend && npm run dev",
+    "dev:backend": "cd backend && npm run dev",
+    "build:frontend": "cd frontend && npm run build",
+    "start:backend": "cd backend && npm start"
+  },
+  "keywords": [
+    "aptitude",
+    "placement-prep",
+    "tcs-nqt",
+    "wipro",
+    "infosys",
+    "campus-recruitment"
+  ],
+  "author": "Karthik",
+  "license": "MIT"
+}

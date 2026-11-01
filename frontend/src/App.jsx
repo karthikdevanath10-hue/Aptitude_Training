@@ -5,6 +5,7 @@ import TestList from './components/TestList';
 import TestEngine from './components/TestEngine';
 import ResultReport from './components/ResultReport';
 import AdminPortal from './components/AdminPortal';
+import { startTestSession } from './services/dataService';
 
 export default function App() {
   const [currentView, setCurrentView] = useState('dashboard'); // 'dashboard' | 'tests' | 'active_test' | 'result' | 'admin'
@@ -52,27 +53,7 @@ export default function App() {
   // Launch a new test
   const handleStartTest = async (testId) => {
     try {
-      let targetTestId = testId;
-      
-      // If no testId provided (e.g. from Hero banner "Launch Mock Test"), pick first available
-      if (!targetTestId) {
-        const testsRes = await fetch('/api/tests');
-        const testsList = await testsRes.json();
-        if (testsList.length > 0) {
-          targetTestId = testsList[0].id;
-        } else {
-          alert('No tests currently available');
-          return;
-        }
-      }
-
-      const res = await fetch(`/api/tests/${targetTestId}/start`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: 'demo-student-id' })
-      });
-      const attemptData = await res.json();
-
+      const attemptData = await startTestSession(testId);
       setActiveTestAttempt(attemptData);
       setCurrentView('active_test');
     } catch (err) {
@@ -172,7 +153,7 @@ export default function App() {
             <div className="flex items-center space-x-4">
               <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-ping"></span>
-                Local Database Active (SQLite $0/Free)
+                Cloud Database Active (Supabase PostgreSQL)
               </span>
             </div>
           </div>

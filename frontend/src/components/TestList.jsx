@@ -1,21 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { BookOpen, Check, Clock, HelpCircle, Play, ShieldAlert, Sparkles, Tag } from 'lucide-react';
+import { getTests } from '../services/dataService';
 
 export default function TestList({ onStartTest }) {
   const [tests, setTests] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/tests')
-      .then(res => res.json())
-      .then(data => {
-        setTests(data);
-        setLoading(false);
-      })
-      .catch(err => {
-        console.error('Failed to load tests:', err);
-        setLoading(false);
-      });
+    getTests().then(data => {
+      setTests(data);
+      setLoading(false);
+    });
   }, []);
 
   if (loading) {

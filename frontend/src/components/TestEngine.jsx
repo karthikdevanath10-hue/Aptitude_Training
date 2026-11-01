@@ -3,6 +3,7 @@ import {
   AlertCircle, Bookmark, CheckCircle2, ChevronLeft, ChevronRight, 
   Clock, Flag, HelpCircle, Moon, RotateCcw, Send, Sparkles, Sun, Tag 
 } from 'lucide-react';
+import { submitTestSession } from '../services/dataService';
 
 export default function TestEngine({ testId, attemptData, onTestSubmitted, onExit, theme, onToggleTheme }) {
   const questions = attemptData?.questions || [];
@@ -186,13 +187,7 @@ export default function TestEngine({ testId, attemptData, onTestSubmitted, onExi
     });
 
     try {
-      const res = await fetch(`/api/tests/attempt/${attemptId}/submit`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ responses: payloadResponses })
-      });
-      const data = await res.json();
-
+      const data = await submitTestSession(attemptId, payloadResponses);
       localStorage.removeItem(storageKey);
       onTestSubmitted(data);
     } catch (err) {

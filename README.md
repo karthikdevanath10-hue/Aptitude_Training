@@ -73,3 +73,4 @@ npm run dev -- --port 3000
 2. In [Vercel](https://vercel.com), click **Add New Project** and select this GitHub repository.
 3. Set your environment variables (`SUPABASE_URL`, `SUPABASE_KEY`).
 4. Click **Deploy**!
+

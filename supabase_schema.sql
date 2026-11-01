@@ -259,3 +259,4 @@ INSERT INTO test_questions (test_id, question_id, display_order) VALUES
     ('test-mock-quant-blitz', 'q-tcs-2', 2),
     ('test-mock-quant-blitz', 'q-wipro-1', 3)
 ON CONFLICT DO NOTHING;
+

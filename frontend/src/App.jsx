@@ -165,9 +165,9 @@ export default function App() {
         <footer className="border-t border-slate-200 dark:border-slate-900 bg-white dark:bg-slate-950 py-6 text-center text-xs text-slate-500 dark:text-slate-400 transition-colors">
           <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="flex items-center space-x-2">
-              <span className="font-bold text-blue-700 dark:text-blue-400">PlacementPrep Enterprise</span>
+              <span className="font-bold text-blue-700 dark:text-blue-400">Aptitude Training</span>
               <span>&bull;</span>
-              <span>Campus Recruitment Aptitude Engine</span>
+              <span>Corporate Campus Recruitment Engine</span>
             </div>
             <div className="flex items-center space-x-4">
               <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1.5">

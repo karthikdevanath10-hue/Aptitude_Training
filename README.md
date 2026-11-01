@@ -1,6 +1,6 @@
-# PlacementPrep - Corporate Aptitude Training Platform
+# Aptitude Training - Corporate Campus Preparation Platform
 
-A comprehensive, distraction-free campus placement aptitude preparation web application built with **React**, **Tailwind CSS**, **Node.js/Express**, and **PostgreSQL (Supabase) / SQLite**.
+A comprehensive, distraction-free Aptitude Training web application built with **React**, **Tailwind CSS**, **Node.js/Express**, and **PostgreSQL (Supabase) / SQLite**.
 
 ## 🌟 Key Features
 

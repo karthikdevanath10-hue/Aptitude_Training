@@ -1,7 +1,7 @@
 {
-  "name": "placement-prep",
+  "name": "aptitude-training",
   "version": "1.0.0",
-  "description": "Campus Placement Aptitude Training Platform",
+  "description": "Aptitude Training Web Application",
   "scripts": {
     "dev:frontend": "cd frontend && npm run dev",
     "dev:backend": "cd backend && npm run dev",
@@ -9,12 +9,10 @@
     "start:backend": "cd backend && npm start"
   },
   "keywords": [
+    "aptitude-training",
     "aptitude",
-    "placement-prep",
-    "tcs-nqt",
-    "wipro",
-    "infosys",
-    "campus-recruitment"
+    "campus-recruitment",
+    "mock-test"
   ],
   "author": "Karthik",
   "license": "MIT"

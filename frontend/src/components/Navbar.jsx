@@ -16,7 +16,7 @@ export default function Navbar({ currentView, setCurrentView, streak = 5, theme 
           </div>
           <div>
             <span className="text-xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-1">
-              Placement<span className="text-blue-600 dark:text-blue-400">Prep</span>
+              Aptitude<span className="text-blue-600 dark:text-blue-400">Training</span>
             </span>
             <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block -mt-1 font-bold">
               Corporate Aptitude Suite
@@ -93,7 +93,7 @@ export default function Navbar({ currentView, setCurrentView, streak = 5, theme 
             </div>
             <div className="hidden lg:block text-left">
               <div className="text-xs font-bold text-slate-800 dark:text-slate-200 leading-tight">Alex Sharma</div>
-              <div className="text-[10px] text-slate-500 font-medium">Placement Candidate</div>
+              <div className="text-[10px] text-slate-500 font-medium">Aptitude Candidate</div>
             </div>
           </div>
 

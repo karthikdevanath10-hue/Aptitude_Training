@@ -1,5 +1,5 @@
 -- ========================================================
--- PLACEMENTPREP SUPABASE POSTGRESQL SCHEMA & SEED DATA
+-- APTITUDE TRAINING SUPABASE POSTGRESQL SCHEMA & SEED DATA
 -- Copy and paste this directly into Supabase SQL Editor
 -- ========================================================
 
@@ -135,8 +135,8 @@ CREATE INDEX IF NOT EXISTS idx_daily_user_activity_date ON daily_user_activity(u
 -- Insert Demo Users
 INSERT INTO users (id, email, full_name, role, current_streak, longest_streak, last_active_date)
 VALUES 
-    ('demo-student-id', 'student@placementprep.com', 'Alex Sharma', 'STUDENT', 5, 12, CURRENT_DATE),
-    ('demo-admin-id', 'admin@placementprep.com', 'Dr. Placement Head', 'ADMIN', 1, 1, CURRENT_DATE)
+    ('demo-student-id', 'student@aptitudetraining.com', 'Alex Sharma', 'STUDENT', 5, 12, CURRENT_DATE),
+    ('demo-admin-id', 'admin@aptitudetraining.com', 'Admin Head', 'ADMIN', 1, 1, CURRENT_DATE)
 ON CONFLICT (email) DO NOTHING;
 
 -- Insert Categories

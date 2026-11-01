@@ -37,13 +37,13 @@ app.use('/api/analytics', analyticsRouter);
 
 // Health check
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'UP', message: 'Aptitude Prep Backend API is running', timestamp: new Date().toISOString() });
+  res.json({ status: 'UP', message: 'Aptitude Training Backend API is running', timestamp: new Date().toISOString() });
 });
 
 if (process.env.NODE_ENV !== 'production' || require.main === module) {
   app.listen(PORT, () => {
     console.log(`===============================================`);
-    console.log(`🚀 Placement Prep Backend running on http://localhost:${PORT}`);
+    console.log(`🚀 Aptitude Training Backend running on http://localhost:${PORT}`);
     console.log(`📁 Local Database: C:\\Aptitude\\backend\\data.db`);
     console.log(`===============================================`);
   });

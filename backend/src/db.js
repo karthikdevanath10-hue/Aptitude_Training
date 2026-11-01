@@ -148,7 +148,7 @@ function seedDefaultData() {
   const userCount = db.prepare('SELECT COUNT(*) as count FROM users').get().count;
   if (userCount > 0) return; // Already seeded
 
-  console.log('Seeding initial Placement Prep data...');
+  console.log('Seeding initial Aptitude Training data...');
 
   const insertUser = db.prepare(`
     INSERT INTO users (id, email, full_name, role, current_streak, longest_streak, last_active_date)
@@ -160,8 +160,8 @@ function seedDefaultData() {
   
   // Seed today and past activity date
   const today = new Date().toISOString().split('T')[0];
-  insertUser.run(studentId, 'student@placementprep.com', 'Alex Sharma', 'STUDENT', 5, 12, today);
-  insertUser.run(adminId, 'admin@placementprep.com', 'Dr. Placement Head', 'ADMIN', 1, 1, today);
+  insertUser.run(studentId, 'student@aptitudetraining.com', 'Alex Sharma', 'STUDENT', 5, 12, today);
+  insertUser.run(adminId, 'admin@aptitudetraining.com', 'Admin Head', 'ADMIN', 1, 1, today);
 
   // Seed Categories
   const insertCat = db.prepare('INSERT INTO categories (name, slug) VALUES (?, ?)');

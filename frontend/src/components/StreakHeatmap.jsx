@@ -57,7 +57,7 @@ export default function StreakHeatmap({ activityData = [] }) {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center space-x-2">
           <Calendar className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">Daily Recruitment Preparation Heatmap</h3>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">Daily Aptitude Training Activity Heatmap</h3>
         </div>
         <div className="text-xs text-slate-500 dark:text-slate-400 font-semibold">
           Last 16 Weeks (112 Days)

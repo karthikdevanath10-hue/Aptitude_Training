@@ -34,7 +34,7 @@ export default function ResultReport({ resultData, onBackToDashboard, onRetake }
   const seconds = total_time_spent_seconds % 60;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-in fade-in duration-300">
+    <div className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8 animate-in fade-in duration-300">
       
       {/* Top Banner & Return */}
       <div className="flex items-center justify-between">
@@ -52,14 +52,14 @@ export default function ResultReport({ resultData, onBackToDashboard, onRetake }
       </div>
 
       {/* Hero Scorecard */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-blue-900 via-blue-800 to-indigo-950 text-white border border-blue-700/50 rounded-3xl p-6 sm:p-8 shadow-md">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="relative overflow-hidden bg-gradient-to-br from-blue-900 via-blue-800 to-indigo-950 text-white border border-blue-700/50 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-md">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 sm:gap-6">
           <div className="space-y-2">
             <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white/10 text-white border border-white/20">
               <Sparkles className="w-3.5 h-3.5 text-blue-300" />
               <span>Assessment Completed & Verified</span>
             </span>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+            <h1 className="text-xl sm:text-3xl font-black tracking-tight">
               {test_title}
             </h1>
             <p className="text-blue-100/90 text-xs sm:text-sm">
@@ -68,10 +68,10 @@ export default function ResultReport({ resultData, onBackToDashboard, onRetake }
           </div>
 
           {/* Score Display */}
-          <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 sm:p-6 text-center min-w-[170px]">
-            <span className="text-xs uppercase tracking-wider text-blue-200 block font-bold">Total Score</span>
-            <div className="text-3xl sm:text-4xl font-black text-white mt-1">
-              {total_score} <span className="text-sm font-semibold text-blue-200">/ {total_questions}</span>
+          <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 sm:p-6 text-center min-w-[150px] sm:min-w-[170px] self-start sm:self-auto">
+            <span className="text-[10px] sm:text-xs uppercase tracking-wider text-blue-200 block font-bold">Total Score</span>
+            <div className="text-2xl sm:text-4xl font-black text-white mt-1">
+              {total_score} <span className="text-xs sm:text-sm font-semibold text-blue-200">/ {total_questions}</span>
             </div>
             <div className="text-xs font-bold text-emerald-300 mt-1">
               {accuracy_percentage}% Accuracy
@@ -80,38 +80,38 @@ export default function ResultReport({ resultData, onBackToDashboard, onRetake }
         </div>
 
         {/* 4 Performance Metric Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mt-8 pt-6 border-t border-white/15">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4 mt-6 sm:mt-8 pt-5 sm:pt-6 border-t border-white/15">
           
-          <div className="bg-white/10 rounded-xl p-3.5">
-            <div className="flex items-center space-x-1.5 text-emerald-300 text-xs font-semibold mb-1">
-              <CheckCircle2 className="w-4 h-4" />
+          <div className="bg-white/10 rounded-xl p-3 sm:p-3.5">
+            <div className="flex items-center space-x-1.5 text-emerald-300 text-[11px] sm:text-xs font-semibold mb-1">
+              <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               <span>Correct (+1.0)</span>
             </div>
-            <div className="text-xl font-black text-white">{correct_count} Questions</div>
+            <div className="text-base sm:text-xl font-black text-white">{correct_count} Questions</div>
           </div>
 
-          <div className="bg-white/10 rounded-xl p-3.5">
-            <div className="flex items-center space-x-1.5 text-rose-300 text-xs font-semibold mb-1">
-              <XCircle className="w-4 h-4" />
+          <div className="bg-white/10 rounded-xl p-3 sm:p-3.5">
+            <div className="flex items-center space-x-1.5 text-rose-300 text-[11px] sm:text-xs font-semibold mb-1">
+              <XCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               <span>Incorrect (-0.25)</span>
             </div>
-            <div className="text-xl font-black text-white">{incorrect_count} Questions</div>
+            <div className="text-base sm:text-xl font-black text-white">{incorrect_count} Questions</div>
           </div>
 
-          <div className="bg-white/10 rounded-xl p-3.5">
-            <div className="flex items-center space-x-1.5 text-blue-200 text-xs font-semibold mb-1">
-              <HelpCircle className="w-4 h-4" />
+          <div className="bg-white/10 rounded-xl p-3 sm:p-3.5">
+            <div className="flex items-center space-x-1.5 text-blue-200 text-[11px] sm:text-xs font-semibold mb-1">
+              <HelpCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               <span>Skipped (0.0)</span>
             </div>
-            <div className="text-xl font-black text-white">{unattempted_count} Questions</div>
+            <div className="text-base sm:text-xl font-black text-white">{unattempted_count} Questions</div>
           </div>
 
-          <div className="bg-white/10 rounded-xl p-3.5">
-            <div className="flex items-center space-x-1.5 text-sky-200 text-xs font-semibold mb-1">
-              <Clock className="w-4 h-4" />
+          <div className="bg-white/10 rounded-xl p-3 sm:p-3.5">
+            <div className="flex items-center space-x-1.5 text-sky-200 text-[11px] sm:text-xs font-semibold mb-1">
+              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               <span>Time Consumed</span>
             </div>
-            <div className="text-xl font-black text-white">{minutes}m {seconds}s</div>
+            <div className="text-base sm:text-xl font-black text-white">{minutes}m {seconds}s</div>
           </div>
 
         </div>

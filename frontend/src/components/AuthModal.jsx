@@ -142,8 +142,8 @@ export default function AuthModal({ onAuthSuccess, onClose, isGate = true }) {
   };
 
   return (
-    <div className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto ${isGate ? '' : 'animate-in fade-in duration-200'}`}>
-      <div className="relative w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 transition-all duration-200 my-8">
+    <div className={`fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto ${isGate ? '' : 'animate-in fade-in duration-200'}`}>
+      <div className="relative w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl space-y-4 sm:space-y-6 transition-all duration-200 my-auto max-h-[92vh] overflow-y-auto">
         
         {/* Glow ambient background effect */}
         <div className="absolute top-0 right-0 -mt-6 -mr-6 w-40 h-40 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />

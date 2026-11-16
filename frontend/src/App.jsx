@@ -178,7 +178,7 @@ export default function App() {
       )}
 
       {/* Main Dynamic Viewport */}
-      <main className="flex-1">
+      <main className="flex-1 pb-16 md:pb-0">
         {currentView === 'dashboard' && (
           <Dashboard 
             onStartTest={handleStartTest} 
@@ -231,7 +231,7 @@ export default function App() {
 
       {/* Persistent Corporate Footer */}
       {currentView !== 'active_test' && (
-        <footer className="border-t border-slate-200 dark:border-slate-900 bg-white dark:bg-slate-950 py-6 text-center text-xs text-slate-500 dark:text-slate-400 transition-colors">
+        <footer className="border-t border-slate-200 dark:border-slate-900 bg-white dark:bg-slate-950 py-6 mb-16 md:mb-0 text-center text-xs text-slate-500 dark:text-slate-400 transition-colors">
           <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="flex items-center space-x-2">
               <span className="font-bold text-blue-700 dark:text-blue-400">Aptitude Training</span>

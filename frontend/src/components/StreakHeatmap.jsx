@@ -53,20 +53,21 @@ export default function StreakHeatmap({ activityData = [] }) {
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs transition-colors">
-      <div className="flex items-center justify-between mb-4">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xs transition-colors">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 mb-4">
         <div className="flex items-center space-x-2">
-          <Calendar className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">Daily Aptitude Training Activity Heatmap</h3>
+          <Calendar className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
+          <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">Daily Aptitude Training Activity Heatmap</h3>
         </div>
-        <div className="text-xs text-slate-500 dark:text-slate-400 font-semibold">
-          Last 16 Weeks (112 Days)
+        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-semibold">
+          <span>Last 16 Weeks (112 Days)</span>
+          <span className="text-[11px] text-blue-600 dark:text-blue-400 sm:hidden ml-2 font-bold">Swipe ➔</span>
         </div>
       </div>
 
       {/* Grid of days */}
-      <div className="overflow-x-auto pb-2">
-        <div className="inline-grid grid-rows-7 grid-flow-col gap-1.5">
+      <div className="overflow-x-auto pb-2 scrollbar-none -mx-1 px-1">
+        <div className="inline-grid grid-rows-7 grid-flow-col gap-1.5 min-w-[580px]">
           {calendarDays.map((day, idx) => (
             <div
               key={idx}
@@ -78,9 +79,9 @@ export default function StreakHeatmap({ activityData = [] }) {
       </div>
 
       {/* Heatmap Legend */}
-      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
-        <span>Consistent daily cadence is the #1 predictor of clearing TCS & Wipro screening rounds.</span>
-        <div className="flex items-center space-x-1.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-slate-500 dark:text-slate-400 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+        <span className="text-[11px] sm:text-xs">Consistent daily practice is the #1 predictor of clearing TCS & Wipro screening rounds.</span>
+        <div className="flex items-center space-x-1.5 shrink-0 self-end sm:self-auto">
           <span>Less</span>
           <div className="w-3 h-3 rounded-[2px] bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
           <div className="w-3 h-3 rounded-[2px] bg-blue-200 dark:bg-blue-900 border border-blue-300 dark:border-blue-800" />

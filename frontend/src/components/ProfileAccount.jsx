@@ -158,43 +158,43 @@ export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme, 
   const readiness = dashboardData?.company_readiness || [];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-in fade-in duration-300">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8 animate-in fade-in duration-300">
       
       {/* Toast alert on save */}
       {saveSuccess && (
-        <div className="bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 px-4 py-3 rounded-2xl flex items-center space-x-2 text-sm font-bold shadow-xs">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+        <div className="bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 px-4 py-3 rounded-2xl flex items-center space-x-2 text-xs sm:text-sm font-bold shadow-xs">
+          <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
           <span>Profile updated successfully! All recruitment targets are synchronized.</span>
         </div>
       )}
 
       {/* Header Banner */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-950 text-white border border-blue-700/40 rounded-3xl p-6 sm:p-8 shadow-md">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="flex items-center space-x-4">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-blue-500 to-sky-400 border-2 border-white/20 flex items-center justify-center shadow-lg text-white font-black text-2xl sm:text-3xl">
+      <div className="relative overflow-hidden bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-950 text-white border border-blue-700/40 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-md">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 sm:gap-6">
+          <div className="flex items-center space-x-3.5 sm:space-x-4">
+            <div className="w-14 h-14 sm:w-20 sm:h-20 shrink-0 rounded-2xl bg-gradient-to-tr from-blue-500 to-sky-400 border-2 border-white/20 flex items-center justify-center shadow-lg text-white font-black text-xl sm:text-3xl">
               {(profile?.full_name || currentUser?.full_name || 'Candidate').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center space-x-2">
-                <h1 className="text-2xl sm:text-3xl font-black tracking-tight">{profile?.full_name || currentUser?.full_name || 'Candidate'}</h1>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/20 text-blue-100 border border-white/20">
+                <h1 className="text-xl sm:text-3xl font-black tracking-tight truncate">{profile?.full_name || currentUser?.full_name || 'Candidate'}</h1>
+                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider bg-white/20 text-blue-100 border border-white/20 shrink-0">
                   {profile?.role || 'Candidate'}
                 </span>
               </div>
-              <p className="text-blue-100/90 text-xs sm:text-sm mt-0.5 font-medium flex items-center gap-2">
+              <p className="text-blue-100/90 text-xs sm:text-sm mt-0.5 font-medium flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <span>{formData.degree || 'Degree & Specialization'}</span>
                 <span>&bull;</span>
-                <span>{formData.college || 'College / University'}</span>
+                <span className="truncate">{formData.college || 'College / University'}</span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
             {!isEditing ? (
               <button
                 onClick={() => setIsEditing(true)}
-                className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold flex items-center space-x-1.5 transition-all cursor-pointer backdrop-blur"
+                className="flex-1 sm:flex-initial justify-center px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold flex items-center space-x-1.5 transition-all cursor-pointer backdrop-blur"
               >
                 <Edit3 className="w-4 h-4" />
                 <span>Edit Profile</span>
@@ -202,7 +202,7 @@ export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme, 
             ) : (
               <button
                 onClick={() => setIsEditing(false)}
-                className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold transition-all cursor-pointer"
+                className="flex-1 sm:flex-initial justify-center px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold transition-all cursor-pointer"
               >
                 Cancel
               </button>
@@ -210,7 +210,7 @@ export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme, 
 
             <button
               onClick={handleExportData}
-              className="px-4 py-2.5 rounded-xl bg-white text-blue-900 hover:bg-blue-50 text-xs font-bold flex items-center space-x-1.5 transition-all shadow-xs cursor-pointer"
+              className="flex-1 sm:flex-initial justify-center px-4 py-2.5 rounded-xl bg-white text-blue-900 hover:bg-blue-50 text-xs font-bold flex items-center space-x-1.5 transition-all shadow-xs cursor-pointer"
             >
               <Download className="w-4 h-4 text-blue-900" />
               <span>Export Record</span>
@@ -550,69 +550,116 @@ export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme, 
       </div>
 
       {/* Full Assessment History Section */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-4 transition-colors">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xs space-y-4 transition-colors">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center space-x-2">
             <Clock className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">Candidate Assessment Transcript</h3>
+            <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">Candidate Assessment Transcript</h3>
           </div>
           <span className="text-xs text-slate-500 dark:text-slate-400 font-semibold">
-            {recentAttempts.length} Assessments Registered
+            {recentAttempts.length} Assessments
           </span>
         </div>
 
         {recentAttempts.length === 0 ? (
-          <div className="py-8 text-center text-slate-400 text-sm">
+          <div className="py-8 text-center text-slate-400 text-xs sm:text-sm">
             No assessment attempts yet. Start practicing with mock tests to record your performance transcript.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs sm:text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 text-xs">
-                  <th className="py-3 px-3 font-semibold">Mock Assessment Title</th>
-                  <th className="py-3 px-3 font-semibold">Score (+1.0 / -0.25)</th>
-                  <th className="py-3 px-3 font-semibold">Accuracy Index</th>
-                  <th className="py-3 px-3 font-semibold">Time Elapsed</th>
-                  <th className="py-3 px-3 font-semibold">Status</th>
-                  <th className="py-3 px-3 font-semibold text-right">Scorecard</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {recentAttempts.map(att => (
-                  <tr key={att.id} className="hover:bg-blue-50/40 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="py-3.5 px-3 font-bold text-slate-900 dark:text-white">{att.test_title}</td>
-                    <td className="py-3.5 px-3 font-extrabold text-blue-600 dark:text-blue-400">{att.score} pts</td>
-                    <td className="py-3.5 px-3 font-bold text-emerald-600 dark:text-emerald-400">{att.accuracy_percentage}%</td>
-                    <td className="py-3.5 px-3 text-slate-600 dark:text-slate-300">
-                      {Math.floor((att.total_time_spent_seconds || 0) / 60)}m {(att.total_time_spent_seconds || 0) % 60}s
-                    </td>
-                    <td className="py-3.5 px-3">
-                      <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                        {att.status}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-3 text-right">
-                      <button
-                        onClick={() => onSelectAttempt(att.id)}
-                        className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 font-bold inline-flex items-center space-x-1 cursor-pointer"
-                      >
-                        <span>View Scorecard</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
+          <>
+            {/* Desktop Table View */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 text-xs">
+                    <th className="py-3 px-3 font-semibold">Mock Assessment Title</th>
+                    <th className="py-3 px-3 font-semibold">Score (+1.0 / -0.25)</th>
+                    <th className="py-3 px-3 font-semibold">Accuracy Index</th>
+                    <th className="py-3 px-3 font-semibold">Time Elapsed</th>
+                    <th className="py-3 px-3 font-semibold">Status</th>
+                    <th className="py-3 px-3 font-semibold text-right">Scorecard</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                  {recentAttempts.map(att => (
+                    <tr key={att.id} className="hover:bg-blue-50/40 dark:hover:bg-slate-800/40 transition-colors">
+                      <td className="py-3.5 px-3 font-bold text-slate-900 dark:text-white">{att.test_title}</td>
+                      <td className="py-3.5 px-3 font-extrabold text-blue-600 dark:text-blue-400">{att.score} pts</td>
+                      <td className="py-3.5 px-3 font-bold text-emerald-600 dark:text-emerald-400">{att.accuracy_percentage}%</td>
+                      <td className="py-3.5 px-3 text-slate-600 dark:text-slate-300">
+                        {Math.floor((att.total_time_spent_seconds || 0) / 60)}m {(att.total_time_spent_seconds || 0) % 60}s
+                      </td>
+                      <td className="py-3.5 px-3">
+                        <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                          {att.status}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-3 text-right">
+                        <button
+                          onClick={() => onSelectAttempt(att.id)}
+                          className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 font-bold inline-flex items-center space-x-1 cursor-pointer"
+                        >
+                          <span>View Scorecard</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Native Card View */}
+            <div className="md:hidden space-y-3">
+              {recentAttempts.map(att => (
+                <div 
+                  key={att.id}
+                  className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <h4 className="font-bold text-slate-900 dark:text-white text-xs leading-snug">
+                      {att.test_title}
+                    </h4>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 shrink-0">
+                      {att.status}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 py-1.5 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-center">
+                    <div>
+                      <span className="text-[10px] text-slate-400 block font-medium">Score</span>
+                      <span className="text-xs font-black text-blue-600 dark:text-blue-400">{att.score} pts</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 block font-medium">Accuracy</span>
+                      <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">{att.accuracy_percentage}%</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 block font-medium">Time</span>
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                        {Math.floor((att.total_time_spent_seconds || 0) / 60)}m {(att.total_time_spent_seconds || 0) % 60}s
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => onSelectAttempt(att.id)}
+                    className="w-full py-2 rounded-lg bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold flex items-center justify-center space-x-1 cursor-pointer transition-colors"
+                  >
+                    <span>View Scorecard Analysis</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </div>
 
       {/* Confirmation Reset Modal */}
       {showResetModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center space-x-3 text-rose-600 dark:text-rose-400">
               <AlertTriangle className="w-6 h-6" />
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">Reset Account Practice Data?</h3>

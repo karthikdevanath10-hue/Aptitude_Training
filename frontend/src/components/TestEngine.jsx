@@ -20,6 +20,7 @@ export default function TestEngine({ testId, attemptData, onTestSubmitted, onExi
 
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [showMobilePalette, setShowMobilePalette] = useState(false);
 
   const questionStartTimeRef = useRef(Date.now());
   const storageKey = `aptitude_test_session_${attemptId}`;
@@ -225,72 +226,72 @@ export default function TestEngine({ testId, attemptData, onTestSubmitted, onExi
     <div className="fixed inset-0 z-50 bg-slate-50 dark:bg-slate-950 flex flex-col overflow-hidden text-slate-800 dark:text-slate-100 transition-colors">
       
       {/* 1. CORPORATE HEADER */}
-      <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-8 flex items-center justify-between shrink-0 shadow-xs">
-        <div className="flex items-center space-x-3">
-          <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-xs">
+      <header className="h-14 sm:h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-8 flex items-center justify-between shrink-0 shadow-xs">
+        <div className="flex items-center space-x-2 sm:space-x-3">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
             {currentIndex + 1}
           </div>
-          <div>
-            <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate max-w-[180px] sm:max-w-md">
+          <div className="min-w-0">
+            <h2 className="text-xs sm:text-base font-bold text-slate-900 dark:text-white truncate max-w-[110px] sm:max-w-md">
               {attemptData?.title}
             </h2>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              Question {currentIndex + 1} of {questions.length} &bull; Scheme: +{attemptData?.positive_marking} / -{attemptData?.negative_marking}
+            <div className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              Q{currentIndex + 1}/{questions.length} &bull; +{attemptData?.positive_marking}/-{attemptData?.negative_marking}
             </div>
           </div>
         </div>
 
         {/* Center: Timer & Controls */}
-        <div className="flex items-center space-x-2 sm:space-x-3">
+        <div className="flex items-center space-x-1.5 sm:space-x-3 shrink-0">
           {/* Theme Switcher inside Test */}
           {onToggleTheme && (
             <button
               onClick={onToggleTheme}
-              className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 transition-all cursor-pointer"
+              className="p-1.5 sm:p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 transition-all cursor-pointer"
               title="Toggle Light / Dark View"
             >
               {theme === 'light' ? (
-                <Moon className="w-4 h-4 text-blue-700" />
+                <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-700" />
               ) : (
-                <Sun className="w-4 h-4 text-amber-400" />
+                <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" />
               )}
             </button>
           )}
 
           {/* Persistent Countdown Timer */}
-          <div className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl border font-mono font-bold text-sm sm:text-base transition-all ${
+          <div className={`flex items-center space-x-1 sm:space-x-2 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-xl border font-mono font-bold text-xs sm:text-base transition-all ${
             isTimeCritical 
               ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-700 text-rose-600 dark:text-rose-400 animate-pulse' 
               : 'bg-blue-50 dark:bg-slate-800 border-blue-200 dark:border-slate-700 text-blue-900 dark:text-slate-200'
           }`}>
-            <Clock className={`w-4 h-4 ${isTimeCritical ? 'text-rose-600' : 'text-blue-600 dark:text-blue-400'}`} />
+            <Clock className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isTimeCritical ? 'text-rose-600' : 'text-blue-600 dark:text-blue-400'}`} />
             <span>{formatTimer(remainingSeconds)}</span>
           </div>
 
           <button
             onClick={() => setShowSubmitModal(true)}
-            className="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs sm:text-sm font-bold shadow-xs flex items-center space-x-1.5 transition-all cursor-pointer"
+            className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs sm:text-sm font-bold shadow-xs flex items-center space-x-1 sm:space-x-1.5 transition-all cursor-pointer"
           >
-            <Send className="w-4 h-4" />
+            <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             <span>Submit</span>
           </button>
         </div>
       </header>
 
       {/* 2. MAIN ACTIVE TEST SPLIT VIEW */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
         
         {/* Left: Active Question Area */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-8 flex flex-col justify-between">
-          <div className="max-w-3xl mx-auto w-full space-y-6">
+        <main className="flex-1 overflow-y-auto p-3 sm:p-8 flex flex-col justify-between">
+          <div className="max-w-3xl mx-auto w-full space-y-4 sm:space-y-6">
             
             {/* Meta Tags */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-3 py-1 rounded-md text-xs font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                 {currentQ.category_name} &bull; {currentQ.sub_topic_name}
               </span>
 
-              <span className={`px-2.5 py-0.5 rounded text-xs font-bold ${
+              <span className={`px-2 py-0.5 rounded text-[11px] sm:text-xs font-bold ${
                 currentQ.difficulty === 1 
                   ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' 
                   : currentQ.difficulty === 2 
@@ -301,25 +302,25 @@ export default function TestEngine({ testId, attemptData, onTestSubmitted, onExi
               </span>
 
               {currentQ.companies?.map((comp, idx) => (
-                <span key={idx} className="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                <span key={idx} className="px-2 py-0.5 rounded text-[11px] sm:text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                   #{comp}
                 </span>
               ))}
             </div>
 
             {/* Prompt Statement */}
-            <div className="bg-white dark:bg-slate-900 border-l-4 border-l-blue-600 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs">
-              <div className="text-slate-400 dark:text-slate-500 text-xs font-bold uppercase tracking-wider mb-2">
+            <div className="bg-white dark:bg-slate-900 border-l-4 border-l-blue-600 border border-slate-200 dark:border-slate-800 rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-xs">
+              <div className="text-slate-400 dark:text-slate-500 text-[10px] sm:text-xs font-bold uppercase tracking-wider mb-1.5 sm:mb-2">
                 Problem Statement
               </div>
-              <p className="text-base sm:text-lg text-slate-900 dark:text-white font-medium whitespace-pre-line leading-relaxed">
+              <p className="text-sm sm:text-lg text-slate-900 dark:text-white font-medium whitespace-pre-line leading-relaxed">
                 {currentQ.prompt}
               </p>
             </div>
 
             {/* Option Cards (A, B, C, D) */}
-            <div className="space-y-3">
-              <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+            <div className="space-y-2.5 sm:space-y-3">
+              <div className="text-[11px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider">
                 Select Your Answer:
               </div>
 
@@ -329,20 +330,20 @@ export default function TestEngine({ testId, attemptData, onTestSubmitted, onExi
                   <div
                     key={opt.id}
                     onClick={() => handleSelectOption(opt.id)}
-                    className={`flex items-center space-x-4 p-4 rounded-xl border transition-all cursor-pointer ${
+                    className={`flex items-center space-x-3 sm:space-x-4 p-3 sm:p-4 rounded-xl border transition-all cursor-pointer min-h-[48px] ${
                       isSelected
                         ? 'bg-blue-50/90 dark:bg-blue-950/60 border-2 border-blue-600 text-blue-950 dark:text-white shadow-xs'
                         : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-blue-400 dark:hover:border-slate-700'
                     }`}
                   >
-                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-extrabold text-sm transition-all ${
+                    <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center font-extrabold text-xs sm:text-sm shrink-0 transition-all ${
                       isSelected
                         ? 'bg-blue-600 text-white'
                         : 'bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'
                     }`}>
                       {opt.id}
                     </div>
-                    <span className="text-sm sm:text-base font-semibold flex-1">
+                    <span className="text-xs sm:text-base font-semibold flex-1 leading-snug">
                       {opt.text}
                     </span>
                   </div>
@@ -353,45 +354,56 @@ export default function TestEngine({ testId, attemptData, onTestSubmitted, onExi
           </div>
 
           {/* Bottom Action Bar */}
-          <div className="max-w-3xl mx-auto w-full pt-6 border-t border-slate-200 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 mt-6">
-            <div className="flex items-center space-x-2">
+          <div className="max-w-3xl mx-auto w-full pt-4 sm:pt-6 border-t border-slate-200 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 sm:gap-3 mt-4 sm:mt-6">
+            <div className="flex items-center space-x-1.5 sm:space-x-2">
               <button
                 onClick={handleToggleMarkForReview}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all flex items-center space-x-1.5 cursor-pointer ${
+                className={`px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold border transition-all flex items-center space-x-1 sm:space-x-1.5 cursor-pointer ${
                   paletteStatus[currentQ.id]?.includes('MARKED')
                     ? 'bg-purple-100 dark:bg-purple-950/60 border-purple-300 dark:border-purple-700 text-purple-800 dark:text-purple-300'
                     : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50'
                 }`}
               >
-                <Flag className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                <span>{paletteStatus[currentQ.id]?.includes('MARKED') ? 'Marked for Review' : 'Mark for Review'}</span>
+                <Flag className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                <span className="hidden sm:inline">{paletteStatus[currentQ.id]?.includes('MARKED') ? 'Marked for Review' : 'Mark for Review'}</span>
+                <span className="sm:hidden">{paletteStatus[currentQ.id]?.includes('MARKED') ? 'Marked' : 'Review'}</span>
               </button>
 
               {currentSelected && (
                 <button
                   onClick={handleClearResponse}
-                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 hover:bg-slate-50 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 transition-all flex items-center space-x-1 cursor-pointer"
+                  className="px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 hover:bg-slate-50 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 transition-all flex items-center space-x-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
-                  <span>Clear Response</span>
+                  <span className="hidden sm:inline">Clear Response</span>
+                  <span className="sm:hidden">Clear</span>
                 </button>
               )}
+
+              {/* Mobile Question Palette Toggle Pill */}
+              <button
+                onClick={() => setShowMobilePalette(true)}
+                className="lg:hidden px-2.5 py-2 rounded-xl text-xs font-bold bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 flex items-center space-x-1 cursor-pointer"
+              >
+                <Tag className="w-3.5 h-3.5 text-blue-600" />
+                <span>Q-List ({summaryCounts.answered}/{questions.length})</span>
+              </button>
             </div>
 
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-1.5 sm:space-x-2">
               <button
                 disabled={currentIndex === 0}
                 onClick={handlePrev}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 hover:bg-slate-50 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed flex items-center space-x-1 cursor-pointer"
+                className="px-3 sm:px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 hover:bg-slate-50 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed flex items-center space-x-1 cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
-                <span>Previous</span>
+                <span>Prev</span>
               </button>
 
               <button
                 onClick={handleNext}
                 disabled={currentIndex === questions.length - 1}
-                className="px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs disabled:opacity-40 disabled:cursor-not-allowed flex items-center space-x-1 cursor-pointer"
+                className="px-4 sm:px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs disabled:opacity-40 disabled:cursor-not-allowed flex items-center space-x-1 cursor-pointer"
               >
                 <span>Save & Next</span>
                 <ChevronRight className="w-4 h-4" />
@@ -400,8 +412,8 @@ export default function TestEngine({ testId, attemptData, onTestSubmitted, onExi
           </div>
         </main>
 
-        {/* Right: Question Palette Sidebar */}
-        <aside className="w-full lg:w-80 bg-white dark:bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 p-6 flex flex-col justify-between shrink-0 overflow-y-auto">
+        {/* Right: Question Palette Sidebar (Persistent on Desktop) */}
+        <aside className="hidden lg:flex w-80 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 p-6 flex-col justify-between shrink-0 overflow-y-auto">
           <div className="space-y-6">
             
             <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
@@ -467,6 +479,79 @@ export default function TestEngine({ testId, attemptData, onTestSubmitted, onExi
             </span>
           </div>
         </aside>
+
+        {/* Mobile Slide-Up Question Palette Drawer */}
+        {showMobilePalette && (
+          <div className="lg:hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex flex-col justify-end">
+            <div className="bg-white dark:bg-slate-900 rounded-t-3xl border-t border-slate-200 dark:border-slate-800 p-5 space-y-4 max-h-[80vh] overflow-y-auto animate-in slide-in-from-bottom duration-200 shadow-2xl">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                    Question Palette
+                  </h3>
+                  <p className="text-[11px] text-slate-500">{summaryCounts.answered} of {questions.length} Questions Answered</p>
+                </div>
+                <button
+                  onClick={() => setShowMobilePalette(false)}
+                  className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold cursor-pointer"
+                >
+                  ✕ Close
+                </button>
+              </div>
+
+              {/* State Legend */}
+              <div className="grid grid-cols-2 gap-2 text-xs py-1">
+                <div className="flex items-center space-x-2">
+                  <span className="w-3.5 h-3.5 rounded bg-emerald-600" />
+                  <span className="text-slate-600 dark:text-slate-300 font-medium">Answered ({summaryCounts.answered})</span>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <span className="w-3.5 h-3.5 rounded bg-rose-500" />
+                  <span className="text-slate-600 dark:text-slate-300 font-medium">Unanswered ({summaryCounts.visited})</span>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <span className="w-3.5 h-3.5 rounded bg-purple-600" />
+                  <span className="text-slate-600 dark:text-slate-300 font-medium">Marked ({summaryCounts.marked})</span>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <span className="w-3.5 h-3.5 rounded bg-slate-200 dark:bg-slate-800" />
+                  <span className="text-slate-500 dark:text-slate-400 font-medium">Not Visited ({summaryCounts.notVisited})</span>
+                </div>
+              </div>
+
+              {/* Number Tiles Grid */}
+              <div className="grid grid-cols-5 gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+                {questions.map((q, idx) => {
+                  const status = paletteStatus[q.id] || 'NOT_VISITED';
+                  const isCurrent = idx === currentIndex;
+
+                  let tileBg = 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400';
+                  if (status === 'ANSWERED') {
+                    tileBg = 'bg-emerald-600 border-emerald-700 text-white font-bold';
+                  } else if (status === 'ANSWERED_MARKED') {
+                    tileBg = 'bg-purple-600 border-purple-700 text-white font-bold ring-2 ring-emerald-500';
+                  } else if (status === 'MARKED') {
+                    tileBg = 'bg-purple-600 border-purple-700 text-white font-bold';
+                  } else if (status === 'VISITED') {
+                    tileBg = 'bg-rose-500 border-rose-600 text-white font-semibold';
+                  }
+
+                  return (
+                    <button
+                      key={q.id}
+                      onClick={() => { handleGoTo(idx); setShowMobilePalette(false); }}
+                      className={`h-11 rounded-xl border flex items-center justify-center text-xs font-bold transition-all cursor-pointer ${tileBg} ${
+                        isCurrent ? 'ring-2 ring-blue-600 ring-offset-2 ring-offset-white dark:ring-offset-slate-900 scale-105' : 'hover:opacity-90'
+                      }`}
+                    >
+                      {idx + 1}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
 
       </div>
 

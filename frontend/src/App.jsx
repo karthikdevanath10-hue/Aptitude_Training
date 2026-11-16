@@ -5,13 +5,15 @@ import TestList from './components/TestList';
 import TestEngine from './components/TestEngine';
 import ResultReport from './components/ResultReport';
 import AdminPortal from './components/AdminPortal';
-import { startTestSession } from './services/dataService';
+import ProfileAccount from './components/ProfileAccount';
+import { startTestSession, getAttemptResults, getDashboardData, getTests } from './services/dataService';
 
 export default function App() {
-  const [currentView, setCurrentView] = useState('dashboard'); // 'dashboard' | 'tests' | 'active_test' | 'result' | 'admin'
+  const [currentView, setCurrentView] = useState('dashboard'); // 'dashboard' | 'tests' | 'active_test' | 'result' | 'admin' | 'profile'
   const [activeTestAttempt, setActiveTestAttempt] = useState(null);
   const [lastResultData, setLastResultData] = useState(null);
   const [userStreak, setUserStreak] = useState(5);
+  const [candidateName, setCandidateName] = useState('Alex Sharma');
   const [savedResumeAttemptId, setSavedResumeAttemptId] = useState(null);
 
   // Theme Management: Corporate Light (White & Blue) by default, togglable to Dark
@@ -31,6 +33,27 @@ export default function App() {
   const toggleTheme = () => {
     setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
   };
+
+  // Synchronize user profile & streak info on initial mount
+  const syncUserMetrics = async () => {
+    try {
+      const data = await getDashboardData();
+      if (data?.user) {
+        if (data.user.current_streak !== undefined) {
+          setUserStreak(data.user.current_streak);
+        }
+        if (data.user.full_name) {
+          setCandidateName(data.user.full_name);
+        }
+      }
+    } catch (err) {
+      console.warn('Sync error:', err);
+    }
+  };
+
+  useEffect(() => {
+    syncUserMetrics();
+  }, [currentView]);
 
   // Check for any ongoing unfinished attempt stored in localStorage
   useEffect(() => {
@@ -53,7 +76,14 @@ export default function App() {
   // Launch a new test
   const handleStartTest = async (testId) => {
     try {
-      const attemptData = await startTestSession(testId);
+      let targetTestId = testId;
+      if (!targetTestId) {
+        const tests = await getTests();
+        if (tests && tests.length > 0) {
+          targetTestId = tests[0].id;
+        }
+      }
+      const attemptData = await startTestSession(targetTestId);
       setActiveTestAttempt(attemptData);
       setCurrentView('active_test');
     } catch (err) {
@@ -64,10 +94,13 @@ export default function App() {
   // View results of a past attempt
   const handleSelectPastAttempt = async (attemptId) => {
     try {
-      const res = await fetch(`/api/tests/attempt/${attemptId}/results`);
-      const data = await res.json();
-      setLastResultData(data);
-      setCurrentView('result');
+      const data = await getAttemptResults(attemptId);
+      if (data) {
+        setLastResultData(data);
+        setCurrentView('result');
+      } else {
+        alert('Could not locate scorecard for this assessment attempt.');
+      }
     } catch (err) {
       alert('Could not fetch attempt scorecard: ' + err.message);
     }
@@ -79,15 +112,7 @@ export default function App() {
     setActiveTestAttempt(null);
     setSavedResumeAttemptId(null);
     setCurrentView('result');
-
-    // Refresh streak in background
-    fetch('/api/analytics/dashboard')
-      .then(res => res.json())
-      .then(d => {
-        if (d?.user?.current_streak) {
-          setUserStreak(d.user.current_streak);
-        }
-      });
+    syncUserMetrics();
   };
 
   return (
@@ -101,15 +126,17 @@ export default function App() {
           streak={userStreak}
           theme={theme}
           onToggleTheme={toggleTheme}
+          candidateName={candidateName}
         />
       )}
 
       {/* Main Dynamic Viewport */}
-      <div className="flex-1">
+      <main className="flex-1">
         {currentView === 'dashboard' && (
           <Dashboard 
             onStartTest={handleStartTest} 
             onSelectAttempt={handleSelectPastAttempt} 
+            onNavigateView={setCurrentView}
           />
         )}
 
@@ -139,7 +166,15 @@ export default function App() {
         {currentView === 'admin' && (
           <AdminPortal />
         )}
-      </div>
+
+        {currentView === 'profile' && (
+          <ProfileAccount
+            onSelectAttempt={handleSelectPastAttempt}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+          />
+        )}
+      </main>
 
       {/* Persistent Corporate Footer */}
       {currentView !== 'active_test' && (
@@ -148,12 +183,12 @@ export default function App() {
             <div className="flex items-center space-x-2">
               <span className="font-bold text-blue-700 dark:text-blue-400">Aptitude Training</span>
               <span>&bull;</span>
-              <span>Corporate Campus Recruitment Engine</span>
+              <span>Corporate Campus Recruitment Platform</span>
             </div>
             <div className="flex items-center space-x-4">
               <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-ping"></span>
-                Cloud Database Active (Supabase PostgreSQL)
+                <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+                Full-Stack Sync Active (SQLite / Local Offline Fallback)
               </span>
             </div>
           </div>

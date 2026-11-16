@@ -141,7 +141,62 @@ function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_daily_activity ON daily_user_activity(user_id, activity_date);
   `);
 
+  migrateSchema();
   seedDefaultData();
+  ensureAdditionalTests();
+}
+
+function migrateSchema() {
+  if (!db) return;
+  try {
+    const userCols = db.pragma('table_info(users)').map(c => c.name);
+    if (!userCols.includes('degree')) db.exec("ALTER TABLE users ADD COLUMN degree TEXT DEFAULT 'B.Tech - Computer Science & Engineering'");
+    if (!userCols.includes('college')) db.exec("ALTER TABLE users ADD COLUMN college TEXT DEFAULT 'National Institute of Technology'");
+    if (!userCols.includes('batch')) db.exec("ALTER TABLE users ADD COLUMN batch TEXT DEFAULT '2026'");
+    if (!userCols.includes('target_companies')) db.exec("ALTER TABLE users ADD COLUMN target_companies TEXT DEFAULT 'TCS,Infosys,Wipro,Accenture,Amazon'");
+    if (!userCols.includes('streak_freezes')) db.exec("ALTER TABLE users ADD COLUMN streak_freezes INTEGER DEFAULT 1");
+  } catch (e) {
+    console.warn('Schema migration notice:', e.message);
+  }
+}
+
+function ensureAdditionalTests() {
+  if (!db) return;
+  try {
+    const sprintTest = db.prepare("SELECT id FROM tests WHERE title LIKE '%Logical & Verbal%'").get();
+    if (!sprintTest) {
+      const sprintId = uuidv4();
+      const logicalCat = db.prepare("SELECT id FROM categories WHERE slug = 'logical'").get();
+      db.prepare(`
+        INSERT INTO tests (id, title, description, category_id, duration_minutes, total_marks, positive_marking, negative_marking)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        sprintId,
+        'Logical & Verbal Placement Sprint',
+        'High-yield drill covering Blood Relations, Syllogisms, and Sentence Correction calibrated for Accenture & Cognizant.',
+        logicalCat ? logicalCat.id : null,
+        10,
+        4.0,
+        1.0,
+        0.25
+      );
+
+      const lvQuestions = db.prepare(`
+        SELECT q.id FROM questions q
+        JOIN sub_topics st ON q.sub_topic_id = st.id
+        JOIN categories c ON st.category_id = c.id
+        WHERE c.slug IN ('logical', 'verbal')
+        LIMIT 4
+      `).all();
+
+      const insertTQ = db.prepare('INSERT OR IGNORE INTO test_questions (test_id, question_id, display_order) VALUES (?, ?, ?)');
+      lvQuestions.forEach((q, idx) => {
+        insertTQ.run(sprintId, q.id, idx + 1);
+      });
+    }
+  } catch (e) {
+    console.warn('ensureAdditionalTests notice:', e.message);
+  }
 }
 
 function seedDefaultData() {

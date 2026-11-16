@@ -5,6 +5,7 @@ const { initDatabase } = require('./db');
 const questionsRouter = require('./routes/questions');
 const testsRouter = require('./routes/tests');
 const analyticsRouter = require('./routes/analytics');
+const userRouter = require('./routes/user');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -30,15 +31,34 @@ app.get('/api/questions/template/csv', (req, res) => {
   res.send(csvHeader + csvSample);
 });
 
+// Health check
+app.get('/api/health', (req, res) => {
+  const { db } = require('./db');
+  res.json({
+    status: 'UP',
+    database: db ? 'SQLite (Active)' : 'Client Fallback / Serverless Mode',
+    message: 'Aptitude Training Backend API is running',
+    timestamp: new Date().toISOString()
+  });
+});
+
+// Guard middleware for serverless environment where native SQLite binary is unavailable
+app.use((req, res, next) => {
+  const { db } = require('./db');
+  if (!db && req.path.startsWith('/api/')) {
+    return res.status(503).json({
+      error: 'Backend SQLite database is not mounted in serverless environment.',
+      mode: 'CLIENT_STORAGE_FALLBACK'
+    });
+  }
+  next();
+});
+
 // API Routes
 app.use('/api/questions', questionsRouter);
 app.use('/api/tests', testsRouter);
 app.use('/api/analytics', analyticsRouter);
-
-// Health check
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'UP', message: 'Aptitude Training Backend API is running', timestamp: new Date().toISOString() });
-});
+app.use('/api/user', userRouter);
 
 if (process.env.NODE_ENV !== 'production' || require.main === module) {
   app.listen(PORT, () => {

@@ -1,25 +1,31 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Award, BarChart3, CheckCircle2, ChevronRight, Clock, 
-  Flame, Sparkles, Target, TrendingUp, Zap 
+  Flame, RefreshCw, Sparkles, Target, TrendingUp, Zap, ArrowRight, User
 } from 'lucide-react';
 import StreakHeatmap from './StreakHeatmap';
+import { getDashboardData } from '../services/dataService';
 
-export default function Dashboard({ onStartTest, onSelectAttempt }) {
+export default function Dashboard({ onStartTest, onSelectAttempt, onNavigateView }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchMetrics = async (isManual = false) => {
+    if (isManual) setRefreshing(true);
+    try {
+      const result = await getDashboardData();
+      setData(result);
+    } catch (err) {
+      console.error('Failed to load dashboard:', err);
+    } finally {
+      setLoading(false);
+      if (isManual) setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
-    fetch('/api/analytics/dashboard')
-      .then(res => res.json())
-      .then(d => {
-        setData(d);
-        setLoading(false);
-      })
-      .catch(err => {
-        console.error('Failed to load dashboard:', err);
-        setLoading(false);
-      });
+    fetchMetrics();
   }, []);
 
   if (loading) {
@@ -39,13 +45,20 @@ export default function Dashboard({ onStartTest, onSelectAttempt }) {
   const subTopics = data?.sub_topic_performance || [];
   const recentAttempts = data?.recent_attempts || [];
   const activityGrid = data?.activity_grid || [];
+  const companyReadiness = data?.company_readiness || [];
+  const dailyGoal = data?.daily_goal || { target_questions: 10, completed_questions: 0, streak_active_today: false };
+
+  const currentStreak = user.current_streak || 0;
+  const longestStreak = user.longest_streak || 0;
+  const goalProgress = Math.min(100, Math.round((dailyGoal.completed_questions / (dailyGoal.target_questions || 10)) * 100));
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-in fade-in duration-300">
       
       {/* Executive Hero Banner (Corporate Blue) */}
       <div className="relative overflow-hidden bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-950 text-white border border-blue-700/40 rounded-3xl p-6 sm:p-8 shadow-md">
         <div className="absolute top-0 right-0 -mt-8 -mr-8 w-64 h-64 bg-white/10 rounded-full blur-3xl pointer-events-none" />
+        
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="inline-flex items-center space-x-2 bg-blue-500/20 text-blue-200 border border-blue-400/30 px-3 py-1 rounded-full text-xs font-bold tracking-wide">
@@ -53,21 +66,54 @@ export default function Dashboard({ onStartTest, onSelectAttempt }) {
               <span>Campus Recruitment Drive 2026</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-              Welcome back, {user.full_name?.split(' ')[0]}
+              Welcome back, {user.full_name?.split(' ')[0] || 'Candidate'}
             </h1>
-            <p className="text-blue-100/90 text-sm max-w-xl leading-relaxed">
-              Targeted aptitude training with corporate negative marking (+1.0, -0.25) modeled after actual TCS, Infosys, and Wipro cognitive tests.
+            <p className="text-blue-100/90 text-xs sm:text-sm max-w-xl leading-relaxed">
+              Targeted aptitude training with corporate negative marking (+1.0, -0.25) modeled after official TCS, Infosys, and Wipro cognitive tests.
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => fetchMetrics(true)}
+              disabled={refreshing}
+              title="Refresh Analytics"
+              className="p-3 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold transition-all cursor-pointer backdrop-blur flex items-center justify-center"
+            >
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+            </button>
+
             <button
               onClick={() => onStartTest(null)}
-              className="px-6 py-3.5 rounded-xl bg-white text-blue-900 hover:bg-blue-50 font-extrabold text-sm shadow-md hover:shadow-lg flex items-center space-x-2 transform hover:-translate-y-0.5 transition-all cursor-pointer"
+              className="px-6 py-3.5 rounded-xl bg-white text-blue-900 hover:bg-blue-50 font-extrabold text-xs sm:text-sm shadow-md hover:shadow-lg flex items-center space-x-2 transform hover:-translate-y-0.5 transition-all cursor-pointer"
             >
               <Zap className="w-4 h-4 fill-blue-900 text-blue-900" />
               <span>Launch Mock Test</span>
             </button>
+          </div>
+        </div>
+
+        {/* Daily Goal / Streak Sub-banner */}
+        <div className="mt-6 pt-5 border-t border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-center space-x-2">
+            <Flame className="w-4 h-4 text-amber-400 fill-amber-400" />
+            <span className="font-bold text-amber-200">
+              {dailyGoal.streak_active_today 
+                ? `🔥 Great job! You solved questions today and extended your ${currentStreak}-day streak!` 
+                : `🔥 Keep your streak alive! Solve a test today to advance your ${currentStreak}-day momentum.`}
+            </span>
+          </div>
+
+          <div className="flex items-center space-x-3">
+            <span className="text-blue-200 font-medium">
+              Daily Target: {dailyGoal.completed_questions}/{dailyGoal.target_questions || 10} Solved
+            </span>
+            <div className="w-24 sm:w-32 h-2 bg-white/20 rounded-full overflow-hidden">
+              <div 
+                className="h-full bg-emerald-400 rounded-full transition-all duration-500"
+                style={{ width: `${goalProgress}%` }}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -76,19 +122,29 @@ export default function Dashboard({ onStartTest, onSelectAttempt }) {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         
         {/* Streak */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex items-center space-x-4 transition-colors">
-          <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-500">
+        <div 
+          onClick={() => onNavigateView && onNavigateView('profile')}
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex items-center space-x-4 transition-all hover:border-amber-400 dark:hover:border-amber-600 cursor-pointer group"
+        >
+          <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-500 group-hover:scale-105 transition-transform">
             <Flame className="w-6 h-6 fill-amber-500" />
           </div>
           <div>
-            <div className="text-2xl font-black text-slate-900 dark:text-white">{user.current_streak || 0} Days</div>
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Streak (Personal Best: {user.longest_streak || 0})</div>
+            <div className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+              <span>{currentStreak} Days</span>
+            </div>
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              Active Streak (Best: {longestStreak})
+            </div>
           </div>
         </div>
 
         {/* Tests Completed */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex items-center space-x-4 transition-colors">
-          <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 flex items-center justify-center text-blue-600 dark:text-blue-400">
+        <div 
+          onClick={() => onNavigateView && onNavigateView('tests')}
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex items-center space-x-4 transition-all hover:border-blue-400 dark:hover:border-blue-600 cursor-pointer group"
+        >
+          <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 flex items-center justify-center text-blue-600 dark:text-blue-400 group-hover:scale-105 transition-transform">
             <Target className="w-6 h-6" />
           </div>
           <div>
@@ -124,6 +180,53 @@ export default function Dashboard({ onStartTest, onSelectAttempt }) {
       {/* GitHub-Style Contribution Calendar */}
       <StreakHeatmap activityData={activityGrid} />
 
+      {/* Target Company Placement Readiness Cards */}
+      {companyReadiness.length > 0 && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-4 transition-colors">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <Target className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Campus Hiring Readiness Index</h3>
+            </div>
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-semibold">TCS & Wipro Cutoff: 70%+</span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {companyReadiness.map((comp, idx) => (
+              <div 
+                key={idx}
+                className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 space-y-2 hover:border-blue-400 transition-colors"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-extrabold text-xs text-slate-900 dark:text-white">{comp.company_name}</span>
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                    comp.readiness_percentage >= 75
+                      ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                      : comp.readiness_percentage >= 60
+                      ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
+                      : 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
+                  }`}>
+                    {comp.status}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                  <div 
+                    className={`h-full rounded-full ${
+                      comp.readiness_percentage >= 75 ? 'bg-emerald-500' : comp.readiness_percentage >= 60 ? 'bg-amber-500' : 'bg-rose-500'
+                    }`}
+                    style={{ width: `${comp.readiness_percentage}%` }}
+                  />
+                </div>
+                <div className="flex justify-between text-[10px] text-slate-500 dark:text-slate-400">
+                  <span>{comp.questions_answered} Solved</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-200">{comp.readiness_percentage}%</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Analytics Breakdown: Categories & Subtopics */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         
@@ -153,13 +256,13 @@ export default function Dashboard({ onStartTest, onSelectAttempt }) {
                   <div className="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                     <div 
                       className={`h-full rounded-full transition-all duration-700 ${barColor}`}
-                      style={{ width: `${Math.min(100, Math.max(5, accuracy))}%` }}
+                      style={{ width: `${Math.min(100, Math.max(cat.total_answered > 0 ? 5 : 0, accuracy))}%` }}
                     />
                   </div>
                   <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
                     <span>{cat.correct_count} correct of {cat.total_answered} answered</span>
                     <span className="font-semibold text-blue-700 dark:text-blue-400">
-                      {accuracy >= 75 ? 'Qualified' : 'Requires Review'}
+                      {cat.total_answered === 0 ? 'Not Attempted' : accuracy >= 75 ? 'Qualified' : 'Requires Review'}
                     </span>
                   </div>
                 </div>
@@ -210,17 +313,28 @@ export default function Dashboard({ onStartTest, onSelectAttempt }) {
       {/* Recent Test History */}
       {recentAttempts.length > 0 && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-4 transition-colors">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
-            <Clock className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-            <span>Recent Assessment Submissions</span>
-          </h3>
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+              <Clock className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+              <span>Recent Assessment Submissions</span>
+            </h3>
+            {onNavigateView && (
+              <button
+                onClick={() => onNavigateView('profile')}
+                className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center space-x-1 cursor-pointer"
+              >
+                <span>View Full Transcript</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs bg-slate-50/60 dark:bg-slate-800/40">
                   <th className="py-3 px-3 font-semibold">Assessment Title</th>
-                  <th className="py-3 px-3 font-semibold">Score (+1 / -0.25)</th>
+                  <th className="py-3 px-3 font-semibold">Score (+1.0 / -0.25)</th>
                   <th className="py-3 px-3 font-semibold">Accuracy</th>
                   <th className="py-3 px-3 font-semibold">Time Elapsed</th>
                   <th className="py-3 px-3 font-semibold">Status</th>
@@ -236,7 +350,7 @@ export default function Dashboard({ onStartTest, onSelectAttempt }) {
                       <span className="font-bold text-emerald-600 dark:text-emerald-400">{att.accuracy_percentage}%</span>
                     </td>
                     <td className="py-3.5 px-3 text-slate-600 dark:text-slate-300">
-                      {Math.floor(att.total_time_spent_seconds / 60)}m {att.total_time_spent_seconds % 60}s
+                      {Math.floor((att.total_time_spent_seconds || 0) / 60)}m {(att.total_time_spent_seconds || 0) % 60}s
                     </td>
                     <td className="py-3.5 px-3">
                       <span className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">

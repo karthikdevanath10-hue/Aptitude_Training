@@ -1,7 +1,7 @@
 import React from 'react';
 import { Award, BookOpen, Flame, LayoutDashboard, Moon, ShieldCheck, Sun, User } from 'lucide-react';
 
-export default function Navbar({ currentView, setCurrentView, streak = 5, theme = 'light', onToggleTheme }) {
+export default function Navbar({ currentView, setCurrentView, streak = 5, theme = 'light', onToggleTheme, candidateName = 'Alex Sharma' }) {
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 shadow-xs transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
@@ -19,7 +19,7 @@ export default function Navbar({ currentView, setCurrentView, streak = 5, theme 
               Aptitude<span className="text-blue-600 dark:text-blue-400">Training</span>
             </span>
             <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block -mt-1 font-bold">
-              Corporate Aptitude Suite
+              Corporate Recruitment Platform
             </span>
           </div>
         </div>
@@ -47,7 +47,7 @@ export default function Navbar({ currentView, setCurrentView, streak = 5, theme 
             }`}
           >
             <BookOpen className="w-4 h-4" />
-            <span className="hidden sm:inline">Mock Assessments</span>
+            <span className="hidden sm:inline">Mock Exams</span>
           </button>
 
           <button
@@ -61,9 +61,21 @@ export default function Navbar({ currentView, setCurrentView, streak = 5, theme 
             <ShieldCheck className="w-4 h-4" />
             <span className="hidden sm:inline">Admin Bank</span>
           </button>
+
+          <button
+            onClick={() => setCurrentView('profile')}
+            className={`flex items-center space-x-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              currentView === 'profile'
+                ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <User className="w-4 h-4" />
+            <span className="hidden sm:inline">Profile</span>
+          </button>
         </nav>
 
-        {/* Right side: Theme Switcher, Streak & Profile */}
+        {/* Right side: Theme Switcher, Streak & Profile Quick Click */}
         <div className="flex items-center space-x-2 sm:space-x-3">
           
           {/* THEME TOGGLE BUTTON */}
@@ -81,18 +93,28 @@ export default function Navbar({ currentView, setCurrentView, streak = 5, theme 
           </button>
 
           {/* Streak Indicator */}
-          <div className="flex items-center space-x-1.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 px-3 py-1.5 rounded-full text-xs font-bold shadow-xs">
+          <div 
+            onClick={() => setCurrentView('profile')}
+            title="Click to view Streak & Consistency Badges"
+            className="flex items-center space-x-1.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 px-3 py-1.5 rounded-full text-xs font-bold shadow-xs cursor-pointer hover:scale-105 transition-transform"
+          >
             <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500 animate-pulse" />
             <span>{streak}d Streak</span>
           </div>
 
-          {/* Student Avatar */}
-          <div className="flex items-center space-x-2 pl-2 border-l border-slate-200 dark:border-slate-800">
-            <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-slate-800 border border-blue-200 dark:border-slate-700 flex items-center justify-center text-blue-700 dark:text-blue-400 font-bold text-xs">
+          {/* Student Avatar (Clickable to Profile) */}
+          <div 
+            onClick={() => setCurrentView('profile')}
+            title="View Candidate Profile & Account"
+            className="flex items-center space-x-2 pl-2 border-l border-slate-200 dark:border-slate-800 cursor-pointer group"
+          >
+            <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-slate-800 border border-blue-200 dark:border-slate-700 flex items-center justify-center text-blue-700 dark:text-blue-400 font-bold text-xs group-hover:ring-2 group-hover:ring-blue-400 transition-all">
               <User className="w-4 h-4" />
             </div>
             <div className="hidden lg:block text-left">
-              <div className="text-xs font-bold text-slate-800 dark:text-slate-200 leading-tight">Alex Sharma</div>
+              <div className="text-xs font-bold text-slate-800 dark:text-slate-200 leading-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                {candidateName}
+              </div>
               <div className="text-[10px] text-slate-500 font-medium">Aptitude Candidate</div>
             </div>
           </div>

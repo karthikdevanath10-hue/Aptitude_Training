@@ -43,6 +43,111 @@ router.get('/:id', (req, res) => {
   res.json(test);
 });
 
+// CREATE a new test (Admin)
+router.post('/', (req, res) => {
+  const { title, description, category_id, duration_minutes, total_marks, positive_marking, negative_marking, question_ids = [] } = req.body;
+  if (!title) {
+    return res.status(400).json({ error: 'Test title is required' });
+  }
+
+  const id = uuidv4();
+  const createTx = db.transaction(() => {
+    db.prepare(`
+      INSERT INTO tests (id, title, description, category_id, duration_minutes, total_marks, positive_marking, negative_marking, is_published)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+    `).run(
+      id,
+      title,
+      description || '',
+      category_id || null,
+      parseInt(duration_minutes || 15, 10),
+      parseFloat(total_marks || (question_ids.length > 0 ? question_ids.length * (positive_marking || 1.0) : 10.0)),
+      parseFloat(positive_marking || 1.0),
+      parseFloat(negative_marking || 0.25)
+    );
+
+    const insertTQ = db.prepare('INSERT INTO test_questions (test_id, question_id, display_order) VALUES (?, ?, ?)');
+    if (Array.isArray(question_ids) && question_ids.length > 0) {
+      question_ids.forEach((qId, idx) => {
+        insertTQ.run(id, qId, idx + 1);
+      });
+    } else {
+      let availableQ = [];
+      if (category_id) {
+        availableQ = db.prepare(`
+          SELECT q.id FROM questions q
+          JOIN sub_topics st ON q.sub_topic_id = st.id
+          WHERE st.category_id = ?
+          LIMIT 10
+        `).all(category_id);
+      }
+      if (availableQ.length === 0) {
+        availableQ = db.prepare('SELECT id FROM questions LIMIT 10').all();
+      }
+      availableQ.forEach((q, idx) => {
+        insertTQ.run(id, q.id, idx + 1);
+      });
+    }
+  });
+
+  try {
+    createTx();
+    res.status(201).json({ id, message: 'Test created successfully' });
+  } catch (e) {
+    res.status(500).json({ error: 'Failed to create test: ' + e.message });
+  }
+});
+
+// UPDATE test details (Admin)
+router.put('/:id', (req, res) => {
+  const { id } = req.params;
+  const { title, description, category_id, duration_minutes, total_marks, positive_marking, negative_marking, is_published } = req.body;
+
+  try {
+    db.prepare(`
+      UPDATE tests
+      SET title = COALESCE(?, title),
+          description = COALESCE(?, description),
+          category_id = COALESCE(?, category_id),
+          duration_minutes = COALESCE(?, duration_minutes),
+          total_marks = COALESCE(?, total_marks),
+          positive_marking = COALESCE(?, positive_marking),
+          negative_marking = COALESCE(?, negative_marking),
+          is_published = COALESCE(?, is_published)
+      WHERE id = ?
+    `).run(
+      title || null,
+      description !== undefined ? description : null,
+      category_id !== undefined ? category_id : null,
+      duration_minutes ? parseInt(duration_minutes, 10) : null,
+      total_marks ? parseFloat(total_marks) : null,
+      positive_marking ? parseFloat(positive_marking) : null,
+      negative_marking ? parseFloat(negative_marking) : null,
+      is_published !== undefined ? is_published : null,
+      id
+    );
+
+    res.json({ success: true, message: 'Test updated successfully' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update test: ' + err.message });
+  }
+});
+
+// DELETE test (Admin)
+router.delete('/:id', (req, res) => {
+  const { id } = req.params;
+  try {
+    const deleteTx = db.transaction(() => {
+      db.prepare('DELETE FROM test_questions WHERE test_id = ?').run(id);
+      db.prepare('DELETE FROM tests WHERE id = ?').run(id);
+    });
+    deleteTx();
+    res.json({ success: true, message: 'Test deleted successfully' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to delete test: ' + err.message });
+  }
+});
+
 // 3. START TEST: Creates attempt with server deadline and delivers SANITIZED questions
 router.post('/:id/start', (req, res) => {
   const { id } = req.params;
@@ -374,7 +479,7 @@ function updateUserStreakAndActivity(userId, questionsSolved, timeSpent) {
   const lastActive = user.last_active_date;
 
   if (lastActive === today) {
-    // Already counted today
+    if (!newStreak || newStreak <= 0) newStreak = 1;
   } else if (lastActive) {
     const lastDate = new Date(lastActive);
     const currDate = new Date(today);

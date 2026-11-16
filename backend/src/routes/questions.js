@@ -77,6 +77,36 @@ router.get('/', (req, res) => {
   res.json(formatted);
 });
 
+// GET single question
+router.get('/:id', (req, res) => {
+  const { id } = req.params;
+  const q = db.prepare(`
+    SELECT 
+      q.id, q.sub_topic_id, q.prompt, q.difficulty, q.options, 
+      q.correct_option_id, q.explanation, q.is_active, q.created_at,
+      st.name AS sub_topic_name,
+      c.name AS category_name, c.id AS category_id,
+      GROUP_CONCAT(ct.name, ', ') AS companies,
+      GROUP_CONCAT(ct.id, ',') AS company_ids
+    FROM questions q
+    JOIN sub_topics st ON q.sub_topic_id = st.id
+    JOIN categories c ON st.category_id = c.id
+    LEFT JOIN question_companies qc ON q.id = qc.question_id
+    LEFT JOIN company_tags ct ON qc.company_id = ct.id
+    WHERE q.id = ?
+    GROUP BY q.id
+  `).get(id);
+
+  if (!q) return res.status(404).json({ error: 'Question not found' });
+
+  res.json({
+    ...q,
+    options: JSON.parse(q.options),
+    company_ids: q.company_ids ? q.company_ids.split(',').map(Number) : [],
+    companies: q.companies ? q.companies.split(', ') : []
+  });
+});
+
 // CREATE question (Admin)
 router.post('/', (req, res) => {
   const { sub_topic_id, prompt, difficulty, options, correct_option_id, explanation, company_ids } = req.body;

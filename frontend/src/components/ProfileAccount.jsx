@@ -3,7 +3,7 @@ import {
   Award, Calendar, Check, CheckCircle2, ChevronRight, Clock, 
   Download, Edit3, Flame, HelpCircle, RefreshCw, RotateCcw, 
   Save, Shield, ShieldAlert, Sparkles, Target, Trash2, User, 
-  Building, GraduationCap, Mail, AlertTriangle
+  Building, GraduationCap, Mail, AlertTriangle, Tag
 } from 'lucide-react';
 import { 
   getUserProfile, updateUserProfile, resetAccountProgress, 
@@ -15,11 +15,11 @@ const AVAILABLE_COMPANIES = [
   'Cognizant', 'Capgemini', 'Google', 'Microsoft', 'Zoho'
 ];
 
-export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme }) {
+export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme, initialEdit = false }) {
   const [profile, setProfile] = useState(null);
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditing, setIsEditing] = useState(initialEdit);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [showResetModal, setShowResetModal] = useState(false);
@@ -32,6 +32,7 @@ export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme }
     degree: '',
     college: '',
     batch: '',
+    srn: '',
     target_companies: []
   });
 
@@ -49,6 +50,7 @@ export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme }
         degree: prof.degree || 'B.Tech - Computer Science & Engineering',
         college: prof.college || 'National Institute of Technology',
         batch: prof.batch || '2026',
+        srn: prof.srn || '',
         target_companies: Array.isArray(prof.target_companies) 
           ? prof.target_companies 
           : (prof.target_companies ? prof.target_companies.split(',') : ['TCS', 'Infosys', 'Wipro'])
@@ -289,7 +291,7 @@ export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme }
                   </div>
                 </div>
 
-                <div className="sm:col-span-2">
+                <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Graduation Batch Year</label>
                   <input
                     type="text"
@@ -297,8 +299,30 @@ export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme }
                     value={formData.batch}
                     onChange={e => setFormData({ ...formData, batch: e.target.value })}
                     placeholder="2026"
-                    className="w-full sm:w-1/2 px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white disabled:opacity-75 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white disabled:opacity-75 focus:outline-none focus:border-blue-500"
                   />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Student Registration Number (SRN)
+                    </label>
+                    <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 px-1.5 py-0.5 rounded">
+                      Optional
+                    </span>
+                  </div>
+                  <div className="relative">
+                    <Tag className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                    <input
+                      type="text"
+                      disabled={!isEditing}
+                      value={formData.srn}
+                      onChange={e => setFormData({ ...formData, srn: e.target.value })}
+                      placeholder="e.g. PES1UG22CS001 (Optional)"
+                      className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white disabled:opacity-75 focus:outline-none focus:border-blue-500"
+                    />
+                  </div>
                 </div>
               </div>
 

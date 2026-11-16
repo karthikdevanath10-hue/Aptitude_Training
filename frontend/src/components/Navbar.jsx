@@ -1,7 +1,7 @@
 import React from 'react';
-import { Award, BookOpen, Flame, LayoutDashboard, Moon, ShieldCheck, Sun, User } from 'lucide-react';
+import { Award, BookOpen, Flame, LayoutDashboard, LogOut, Moon, ShieldCheck, Sun, User } from 'lucide-react';
 
-export default function Navbar({ currentView, setCurrentView, streak = 5, theme = 'light', onToggleTheme, candidateName = 'Alex Sharma' }) {
+export default function Navbar({ currentView, setCurrentView, streak = 5, theme = 'light', onToggleTheme, candidateName = 'Alex Sharma', onLogout }) {
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 shadow-xs transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
@@ -103,20 +103,33 @@ export default function Navbar({ currentView, setCurrentView, streak = 5, theme 
           </div>
 
           {/* Student Avatar (Clickable to Profile) */}
-          <div 
-            onClick={() => setCurrentView('profile')}
-            title="View Candidate Profile & Account"
-            className="flex items-center space-x-2 pl-2 border-l border-slate-200 dark:border-slate-800 cursor-pointer group"
-          >
-            <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-slate-800 border border-blue-200 dark:border-slate-700 flex items-center justify-center text-blue-700 dark:text-blue-400 font-bold text-xs group-hover:ring-2 group-hover:ring-blue-400 transition-all">
-              <User className="w-4 h-4" />
-            </div>
-            <div className="hidden lg:block text-left">
-              <div className="text-xs font-bold text-slate-800 dark:text-slate-200 leading-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                {candidateName}
+          <div className="flex items-center space-x-2 pl-2 border-l border-slate-200 dark:border-slate-800">
+            <div 
+              onClick={() => setCurrentView('profile')}
+              title="View Candidate Profile & Account"
+              className="flex items-center space-x-2 cursor-pointer group"
+            >
+              <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-slate-800 border border-blue-200 dark:border-slate-700 flex items-center justify-center text-blue-700 dark:text-blue-400 font-bold text-xs group-hover:ring-2 group-hover:ring-blue-400 transition-all">
+                <User className="w-4 h-4" />
               </div>
-              <div className="text-[10px] text-slate-500 font-medium">Aptitude Candidate</div>
+              <div className="hidden lg:block text-left">
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-200 leading-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                  {candidateName}
+                </div>
+                <div className="text-[10px] text-slate-500 font-medium">Aptitude Candidate</div>
+              </div>
             </div>
+
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                title="Sign Out / Switch Account"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer ml-1"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
         </div>

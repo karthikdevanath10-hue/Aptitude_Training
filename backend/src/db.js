@@ -155,6 +155,8 @@ function migrateSchema() {
     if (!userCols.includes('batch')) db.exec("ALTER TABLE users ADD COLUMN batch TEXT DEFAULT '2026'");
     if (!userCols.includes('target_companies')) db.exec("ALTER TABLE users ADD COLUMN target_companies TEXT DEFAULT 'TCS,Infosys,Wipro,Accenture,Amazon'");
     if (!userCols.includes('streak_freezes')) db.exec("ALTER TABLE users ADD COLUMN streak_freezes INTEGER DEFAULT 1");
+    if (!userCols.includes('srn')) db.exec("ALTER TABLE users ADD COLUMN srn TEXT DEFAULT ''");
+    if (!userCols.includes('password')) db.exec("ALTER TABLE users ADD COLUMN password TEXT DEFAULT ''");
   } catch (e) {
     console.warn('Schema migration notice:', e.message);
   }

@@ -6,7 +6,11 @@ import TestEngine from './components/TestEngine';
 import ResultReport from './components/ResultReport';
 import AdminPortal from './components/AdminPortal';
 import ProfileAccount from './components/ProfileAccount';
-import { startTestSession, getAttemptResults, getDashboardData, getTests } from './services/dataService';
+import AuthModal from './components/AuthModal';
+import { 
+  startTestSession, getAttemptResults, getDashboardData, 
+  getTests, getAuthSession, logoutUser 
+} from './services/dataService';
 
 export default function App() {
   const [currentView, setCurrentView] = useState('dashboard'); // 'dashboard' | 'tests' | 'active_test' | 'result' | 'admin' | 'profile'
@@ -15,6 +19,10 @@ export default function App() {
   const [userStreak, setUserStreak] = useState(5);
   const [candidateName, setCandidateName] = useState('Alex Sharma');
   const [savedResumeAttemptId, setSavedResumeAttemptId] = useState(null);
+
+  // Authentication State: Check if user has an active session
+  const [currentUser, setCurrentUser] = useState(() => getAuthSession());
+  const [initialProfileEdit, setInitialProfileEdit] = useState(false);
 
   // Theme Management: Corporate Light (White & Blue) by default, togglable to Dark
   const [theme, setTheme] = useState(() => {
@@ -34,10 +42,10 @@ export default function App() {
     setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
   };
 
-  // Synchronize user profile & streak info on initial mount
+  // Synchronize user profile & streak info on initial mount or view change
   const syncUserMetrics = async () => {
     try {
-      const data = await getDashboardData();
+      const data = await getDashboardData(currentUser?.id);
       if (data?.user) {
         if (data.user.current_streak !== undefined) {
           setUserStreak(data.user.current_streak);
@@ -52,8 +60,11 @@ export default function App() {
   };
 
   useEffect(() => {
-    syncUserMetrics();
-  }, [currentView]);
+    if (currentUser) {
+      if (currentUser.full_name) setCandidateName(currentUser.full_name);
+      syncUserMetrics();
+    }
+  }, [currentView, currentUser]);
 
   // Check for any ongoing unfinished attempt stored in localStorage
   useEffect(() => {
@@ -83,7 +94,7 @@ export default function App() {
           targetTestId = tests[0].id;
         }
       }
-      const attemptData = await startTestSession(targetTestId);
+      const attemptData = await startTestSession(targetTestId, currentUser?.id);
       setActiveTestAttempt(attemptData);
       setCurrentView('active_test');
     } catch (err) {
@@ -115,9 +126,41 @@ export default function App() {
     syncUserMetrics();
   };
 
+  // Handle Authentication Completion
+  const handleAuthSuccess = (user, isNewUser = false) => {
+    setCurrentUser(user);
+    if (user?.full_name) {
+      setCandidateName(user.full_name);
+    }
+    if (isNewUser) {
+      // Direct new user to profile page in edit mode to complete academic details
+      setInitialProfileEdit(true);
+      setCurrentView('profile');
+    } else {
+      setInitialProfileEdit(false);
+      setCurrentView('dashboard');
+    }
+  };
+
+  // Logout Handler
+  const handleLogout = () => {
+    logoutUser();
+    setCurrentUser(null);
+    setInitialProfileEdit(false);
+    setCurrentView('dashboard');
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200 selection:bg-blue-600 selection:text-white">
       
+      {/* Authentication Gate: If not logged in on first visit, show Login/Signup Modal */}
+      {!currentUser && (
+        <AuthModal 
+          onAuthSuccess={handleAuthSuccess} 
+          isGate={true} 
+        />
+      )}
+
       {/* Show navigation bar on all pages except active distraction-free test */}
       {currentView !== 'active_test' && (
         <Navbar 
@@ -127,6 +170,7 @@ export default function App() {
           theme={theme}
           onToggleTheme={toggleTheme}
           candidateName={candidateName}
+          onLogout={handleLogout}
         />
       )}
 
@@ -172,6 +216,7 @@ export default function App() {
             onSelectAttempt={handleSelectPastAttempt}
             theme={theme}
             onToggleTheme={toggleTheme}
+            initialEdit={initialProfileEdit}
           />
         )}
       </main>

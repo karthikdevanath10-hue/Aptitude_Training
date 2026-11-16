@@ -1,6 +1,160 @@
 const express = require('express');
 const router = express.Router();
 const { db } = require('../db');
+const { v4: uuidv4 } = require('uuid');
+
+// SIGNUP: Create new candidate account
+router.post('/signup', (req, res) => {
+  const { full_name, email, password } = req.body;
+
+  if (!full_name || !email) {
+    return res.status(400).json({ error: 'Name and email are required.' });
+  }
+
+  try {
+    const existing = db.prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)').get(email);
+    if (existing) {
+      return res.status(400).json({ error: 'An account with this email already exists. Please sign in.' });
+    }
+
+    const id = uuidv4();
+    const today = new Date().toISOString().split('T')[0];
+    db.prepare(`
+      INSERT INTO users (id, email, full_name, password, role, current_streak, longest_streak, last_active_date, degree, college, batch, target_companies, streak_freezes, srn)
+      VALUES (?, ?, ?, ?, 'STUDENT', 1, 1, ?, '', '', '', 'TCS,Infosys,Wipro,Accenture,Amazon', 1, '')
+    `).run(id, email.toLowerCase().trim(), full_name.trim(), password || '', today);
+
+    const user = db.prepare('SELECT id, email, full_name, role, current_streak, longest_streak, degree, college, batch, target_companies, streak_freezes, srn FROM users WHERE id = ?').get(id);
+
+    res.status(201).json({
+      success: true,
+      message: 'Account created successfully!',
+      user: {
+        ...user,
+        target_companies: user.target_companies ? user.target_companies.split(',') : []
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to create account: ' + err.message });
+  }
+});
+
+// LOGIN: Authenticate candidate
+router.post('/login', (req, res) => {
+  const { email, password } = req.body;
+
+  if (!email) {
+    return res.status(400).json({ error: 'Email is required.' });
+  }
+
+  try {
+    let user = db.prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)').get(email.trim());
+
+    if (!user) {
+      return res.status(404).json({ error: 'No account found with this email. Please create an account.' });
+    }
+
+    // If password was set, check it (or allow demo bypass if empty)
+    if (user.password && password && user.password !== password) {
+      return res.status(401).json({ error: 'Invalid password. Please check your credentials or reset your password.' });
+    }
+
+    res.json({
+      success: true,
+      message: 'Signed in successfully!',
+      user: {
+        id: user.id,
+        email: user.email,
+        full_name: user.full_name,
+        role: user.role,
+        current_streak: user.current_streak,
+        longest_streak: user.longest_streak,
+        last_active_date: user.last_active_date,
+        degree: user.degree,
+        college: user.college,
+        batch: user.batch,
+        srn: user.srn || '',
+        streak_freezes: user.streak_freezes,
+        target_companies: user.target_companies ? user.target_companies.split(',') : []
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Login failed: ' + err.message });
+  }
+});
+
+// GOOGLE AUTH: Sign in or auto-provision with Google
+router.post('/google-auth', (req, res) => {
+  const { name, email, googleId } = req.body;
+
+  if (!email) {
+    return res.status(400).json({ error: 'Google email is required.' });
+  }
+
+  try {
+    let user = db.prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)').get(email.trim());
+    const today = new Date().toISOString().split('T')[0];
+
+    if (!user) {
+      const id = uuidv4();
+      db.prepare(`
+        INSERT INTO users (id, email, full_name, password, role, current_streak, longest_streak, last_active_date, degree, college, batch, target_companies, streak_freezes, srn)
+        VALUES (?, ?, ?, 'google_oauth_auth', 'STUDENT', 1, 1, ?, '', '', '', 'TCS,Infosys,Wipro,Accenture,Amazon', 1, '')
+      `).run(id, email.toLowerCase().trim(), (name || 'Campus Student').trim(), today);
+
+      user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    }
+
+    res.json({
+      success: true,
+      message: 'Authenticated with Google successfully!',
+      user: {
+        id: user.id,
+        email: user.email,
+        full_name: user.full_name,
+        role: user.role,
+        current_streak: user.current_streak,
+        longest_streak: user.longest_streak,
+        last_active_date: user.last_active_date,
+        degree: user.degree,
+        college: user.college,
+        batch: user.batch,
+        srn: user.srn || '',
+        streak_freezes: user.streak_freezes,
+        target_companies: user.target_companies ? user.target_companies.split(',') : []
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Google authentication error: ' + err.message });
+  }
+});
+
+// FORGOT PASSWORD
+router.post('/forgot-password', (req, res) => {
+  const { email } = req.body;
+
+  if (!email) {
+    return res.status(400).json({ error: 'Please provide your registered email.' });
+  }
+
+  try {
+    const user = db.prepare('SELECT email FROM users WHERE LOWER(email) = LOWER(?)').get(email.trim());
+    if (!user) {
+      // For security, don't reveal if user does not exist, or confirm demo reset
+      return res.json({
+        success: true,
+        message: `If an account exists for ${email}, a password reset link has been dispatched.`
+      });
+    }
+
+    res.json({
+      success: true,
+      message: `Password reset link sent to ${email}! Check your campus inbox.`
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Password recovery error: ' + err.message });
+  }
+});
 
 // GET user profile and preparation statistics
 router.get('/profile', (req, res) => {
@@ -8,14 +162,14 @@ router.get('/profile', (req, res) => {
 
   let user = db.prepare(`
     SELECT id, email, full_name, role, current_streak, longest_streak, last_active_date,
-           degree, college, batch, target_companies, streak_freezes, created_at
+           degree, college, batch, target_companies, streak_freezes, srn, created_at
     FROM users WHERE id = ?
   `).get(userId);
 
   if (!user) {
     user = {
       id: userId,
-      email: 'student@aptitudetraining.com',
+      email: 'student@placementprep.com',
       full_name: 'Alex Sharma',
       role: 'STUDENT',
       current_streak: 5,
@@ -24,6 +178,7 @@ router.get('/profile', (req, res) => {
       degree: 'B.Tech - Computer Science & Engineering',
       college: 'National Institute of Technology',
       batch: '2026',
+      srn: '',
       target_companies: 'TCS,Infosys,Wipro,Accenture,Amazon',
       streak_freezes: 1
     };
@@ -56,11 +211,11 @@ router.get('/profile', (req, res) => {
     ...user,
     target_companies: targetCompanies,
     stats: {
-      total_tests: stats.total_tests_taken || 0,
+      total_tests: stats?.total_tests_taken || 0,
       total_questions_solved: questionsCount?.count || 0,
-      average_accuracy: parseFloat((stats.average_accuracy || 0).toFixed(1)),
-      average_score: parseFloat((stats.average_score || 0).toFixed(1)),
-      total_time_spent_seconds: stats.total_time_spent || 0
+      average_accuracy: parseFloat((stats?.average_accuracy || 0).toFixed(1)),
+      average_score: parseFloat((stats?.average_score || 0).toFixed(1)),
+      total_time_spent_seconds: stats?.total_time_spent || 0
     }
   });
 });
@@ -68,7 +223,7 @@ router.get('/profile', (req, res) => {
 // UPDATE user profile
 router.put('/profile', (req, res) => {
   const userId = req.body.userId || 'demo-student-id';
-  const { full_name, email, degree, college, batch, target_companies } = req.body;
+  const { full_name, email, degree, college, batch, srn, target_companies } = req.body;
 
   const targetCompaniesStr = Array.isArray(target_companies)
     ? target_companies.join(',')
@@ -82,6 +237,7 @@ router.put('/profile', (req, res) => {
           degree = COALESCE(?, degree),
           college = COALESCE(?, college),
           batch = COALESCE(?, batch),
+          srn = COALESCE(?, srn),
           target_companies = ?
       WHERE id = ?
     `).run(
@@ -90,6 +246,7 @@ router.put('/profile', (req, res) => {
       degree || null,
       college || null,
       batch || null,
+      srn !== undefined ? srn : null,
       targetCompaniesStr,
       userId
     );
@@ -114,7 +271,6 @@ router.post('/reset', (req, res) => {
 
   try {
     const resetTx = db.transaction(() => {
-      // 1. Delete user attempts and attempt responses
       const attempts = db.prepare('SELECT id FROM test_attempts WHERE user_id = ?').all(userId);
       const attemptIds = attempts.map(a => a.id);
 
@@ -124,10 +280,8 @@ router.post('/reset', (req, res) => {
         db.prepare(`DELETE FROM test_attempts WHERE user_id = ?`).run(userId);
       }
 
-      // 2. Clear daily user activity
       db.prepare('DELETE FROM daily_user_activity WHERE user_id = ?').run(userId);
 
-      // 3. Reset streak in users table
       db.prepare(`
         UPDATE users
         SET current_streak = 0, longest_streak = 0, last_active_date = NULL

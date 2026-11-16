@@ -119,13 +119,13 @@ router.get('/dashboard', (req, res) => {
 
     const answered = row?.total_answered || 0;
     const correct = row?.correct_count || 0;
-    const accuracy = answered > 0 ? Math.round((correct / answered) * 100) : 75; // baseline calibration
+    const accuracy = answered > 0 ? Math.round((correct / answered) * 100) : 0;
     return {
       company_name: compName,
       questions_answered: answered,
       correct_count: correct,
       readiness_percentage: accuracy,
-      status: accuracy >= 75 ? 'Ready' : accuracy >= 60 ? 'Moderate' : 'Needs Practice'
+      status: answered === 0 ? 'Not Started' : accuracy >= 75 ? 'Ready' : accuracy >= 60 ? 'Moderate' : 'Needs Practice'
     };
   });
 
@@ -142,17 +142,17 @@ router.get('/dashboard', (req, res) => {
   res.json({
     user: user || {
       id: userId,
-      full_name: 'Alex Sharma',
-      current_streak: 5,
-      longest_streak: 12,
-      last_active_date: today,
+      full_name: 'Candidate',
+      current_streak: 0,
+      longest_streak: 0,
+      last_active_date: null,
       target_companies: 'TCS,Infosys,Wipro,Accenture,Amazon'
     },
     metrics: {
-      total_tests: stats.total_tests_taken,
-      average_score: parseFloat(stats.average_score.toFixed(1)),
-      average_accuracy: parseFloat(stats.average_accuracy.toFixed(1)),
-      total_time_spent_seconds: stats.total_time_spent
+      total_tests: stats.total_tests_taken || 0,
+      average_score: stats.total_tests_taken > 0 ? parseFloat(stats.average_score.toFixed(1)) : 0.0,
+      average_accuracy: stats.total_tests_taken > 0 ? parseFloat(stats.average_accuracy.toFixed(1)) : 0.0,
+      total_time_spent_seconds: stats.total_time_spent || 0
     },
     daily_goal: {
       target_questions: 10,
@@ -160,18 +160,8 @@ router.get('/dashboard', (req, res) => {
       tests_completed_today: todayActivity.tests_completed,
       streak_active_today: streakActiveToday
     },
-    category_breakdown: completeCategoryBreakdown.length > 0 ? completeCategoryBreakdown : [
-      { category_name: 'Quantitative Aptitude', total_answered: 24, correct_count: 18, accuracy_percentage: 75.0 },
-      { category_name: 'Logical Reasoning', total_answered: 20, correct_count: 16, accuracy_percentage: 80.0 },
-      { category_name: 'Verbal Ability', total_answered: 18, correct_count: 12, accuracy_percentage: 66.7 }
-    ],
-    sub_topic_performance: subTopicPerformance.length > 0 ? subTopicPerformance : [
-      { sub_topic_name: 'Time & Work', category_name: 'Quantitative Aptitude', questions_attempted: 8, correct_count: 7, accuracy_percentage: 87.5 },
-      { sub_topic_name: 'Speed, Distance & Trains', category_name: 'Quantitative Aptitude', questions_attempted: 6, correct_count: 4, accuracy_percentage: 66.7 },
-      { sub_topic_name: 'Blood Relations', category_name: 'Logical Reasoning', questions_attempted: 8, correct_count: 7, accuracy_percentage: 87.5 },
-      { sub_topic_name: 'Syllogisms', category_name: 'Logical Reasoning', questions_attempted: 6, correct_count: 5, accuracy_percentage: 83.3 },
-      { sub_topic_name: 'Sentence Correction', category_name: 'Verbal Ability', questions_attempted: 10, correct_count: 6, accuracy_percentage: 60.0 }
-    ],
+    category_breakdown: completeCategoryBreakdown,
+    sub_topic_performance: subTopicPerformance,
     activity_grid: activityRows,
     recent_attempts: recentAttempts,
     company_readiness: companyReadiness

@@ -18,11 +18,10 @@ router.post('/signup', (req, res) => {
     }
 
     const id = uuidv4();
-    const today = new Date().toISOString().split('T')[0];
     db.prepare(`
       INSERT INTO users (id, email, full_name, password, role, current_streak, longest_streak, last_active_date, degree, college, batch, target_companies, streak_freezes, srn)
-      VALUES (?, ?, ?, ?, 'STUDENT', 1, 1, ?, '', '', '', 'TCS,Infosys,Wipro,Accenture,Amazon', 1, '')
-    `).run(id, email.toLowerCase().trim(), full_name.trim(), password || '', today);
+      VALUES (?, ?, ?, ?, 'STUDENT', 0, 0, NULL, '', '', '', 'TCS,Infosys,Wipro,Accenture,Amazon', 1, '')
+    `).run(id, email.toLowerCase().trim(), full_name.trim(), password || '');
 
     const user = db.prepare('SELECT id, email, full_name, role, current_streak, longest_streak, degree, college, batch, target_companies, streak_freezes, srn FROM users WHERE id = ?').get(id);
 
@@ -93,14 +92,12 @@ router.post('/google-auth', (req, res) => {
 
   try {
     let user = db.prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)').get(email.trim());
-    const today = new Date().toISOString().split('T')[0];
-
     if (!user) {
       const id = uuidv4();
       db.prepare(`
         INSERT INTO users (id, email, full_name, password, role, current_streak, longest_streak, last_active_date, degree, college, batch, target_companies, streak_freezes, srn)
-        VALUES (?, ?, ?, 'google_oauth_auth', 'STUDENT', 1, 1, ?, '', '', '', 'TCS,Infosys,Wipro,Accenture,Amazon', 1, '')
-      `).run(id, email.toLowerCase().trim(), (name || 'Campus Student').trim(), today);
+        VALUES (?, ?, ?, 'google_oauth_auth', 'STUDENT', 0, 0, NULL, '', '', '', 'TCS,Infosys,Wipro,Accenture,Amazon', 1, '')
+      `).run(id, email.toLowerCase().trim(), (name || 'Campus Student').trim());
 
       user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
     }

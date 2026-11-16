@@ -15,7 +15,7 @@ const AVAILABLE_COMPANIES = [
   'Cognizant', 'Capgemini', 'Google', 'Microsoft', 'Zoho'
 ];
 
-export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme, initialEdit = false }) {
+export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme, initialEdit = false, currentUser, userId }) {
   const [profile, setProfile] = useState(null);
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -24,6 +24,8 @@ export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme, 
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [showResetModal, setShowResetModal] = useState(false);
   const [resetting, setResetting] = useState(false);
+
+  const targetUserId = userId || currentUser?.id;
 
   // Form fields
   const [formData, setFormData] = useState({
@@ -39,21 +41,23 @@ export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme, 
   const loadData = async () => {
     try {
       const [prof, dash] = await Promise.all([
-        getUserProfile(),
-        getDashboardData()
+        getUserProfile(targetUserId),
+        getDashboardData(targetUserId)
       ]);
       setProfile(prof);
       setDashboardData(dash);
       setFormData({
-        full_name: prof.full_name || 'Alex Sharma',
-        email: prof.email || 'student@placementprep.com',
-        degree: prof.degree || 'B.Tech - Computer Science & Engineering',
-        college: prof.college || 'National Institute of Technology',
-        batch: prof.batch || '2026',
-        srn: prof.srn || '',
-        target_companies: Array.isArray(prof.target_companies) 
+        full_name: prof?.full_name || currentUser?.full_name || '',
+        email: prof?.email || currentUser?.email || '',
+        degree: prof?.degree || '',
+        college: prof?.college || '',
+        batch: prof?.batch || '',
+        srn: prof?.srn || '',
+        target_companies: Array.isArray(prof?.target_companies) 
           ? prof.target_companies 
-          : (prof.target_companies ? prof.target_companies.split(',') : ['TCS', 'Infosys', 'Wipro'])
+          : (typeof prof?.target_companies === 'string' && prof.target_companies 
+              ? prof.target_companies.split(',') 
+              : ['TCS', 'Infosys', 'Wipro', 'Accenture', 'Amazon'])
       });
       setLoading(false);
     } catch (err) {
@@ -64,7 +68,7 @@ export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme, 
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [targetUserId]);
 
   const handleCompanyToggle = (company) => {
     if (!isEditing) return;
@@ -82,7 +86,7 @@ export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme, 
     e.preventDefault();
     setSaving(true);
     try {
-      const updated = await updateUserProfile(formData);
+      const updated = await updateUserProfile(formData, targetUserId);
       setProfile(updated);
       setIsEditing(false);
       setSaveSuccess(true);
@@ -96,7 +100,7 @@ export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme, 
 
   const handleStreakFreeze = async () => {
     try {
-      const res = await freezeStreak();
+      const res = await freezeStreak(targetUserId);
       alert(res.message || 'Streak protection activated for today!');
       loadData();
     } catch (err) {
@@ -107,7 +111,7 @@ export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme, 
   const handleResetAccount = async () => {
     setResetting(true);
     try {
-      await resetAccountProgress();
+      await resetAccountProgress(targetUserId);
       setShowResetModal(false);
       setResetting(false);
       alert('All test attempts, metrics, and streaks have been reset.');
@@ -169,19 +173,19 @@ export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme, 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-center space-x-4">
             <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-blue-500 to-sky-400 border-2 border-white/20 flex items-center justify-center shadow-lg text-white font-black text-2xl sm:text-3xl">
-              {profile?.full_name ? profile.full_name.split(' ').map(n => n[0]).join('') : 'AS'}
+              {(profile?.full_name || currentUser?.full_name || 'Candidate').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
             </div>
             <div>
               <div className="flex items-center space-x-2">
-                <h1 className="text-2xl sm:text-3xl font-black tracking-tight">{profile?.full_name || 'Alex Sharma'}</h1>
+                <h1 className="text-2xl sm:text-3xl font-black tracking-tight">{profile?.full_name || currentUser?.full_name || 'Candidate'}</h1>
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/20 text-blue-100 border border-white/20">
                   {profile?.role || 'Candidate'}
                 </span>
               </div>
               <p className="text-blue-100/90 text-xs sm:text-sm mt-0.5 font-medium flex items-center gap-2">
-                <span>{formData.degree}</span>
+                <span>{formData.degree || 'Degree & Specialization'}</span>
                 <span>&bull;</span>
-                <span>{formData.college}</span>
+                <span>{formData.college || 'College / University'}</span>
               </p>
             </div>
           </div>

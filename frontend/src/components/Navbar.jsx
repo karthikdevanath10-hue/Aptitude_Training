@@ -1,7 +1,7 @@
 import React from 'react';
 import { Award, BookOpen, Flame, LayoutDashboard, LogOut, Moon, ShieldCheck, Sun, User } from 'lucide-react';
 
-export default function Navbar({ currentView, setCurrentView, streak = 5, theme = 'light', onToggleTheme, candidateName = 'Alex Sharma', onLogout }) {
+export default function Navbar({ currentView, setCurrentView, streak = 0, theme = 'light', onToggleTheme, candidateName = 'Candidate', onLogout }) {
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 shadow-xs transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">

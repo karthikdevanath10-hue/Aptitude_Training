@@ -4,14 +4,28 @@
 // automatic, graceful fallback to persistent LocalStorage.
 // =============================================================
 
-const STORAGE_KEYS = {
+export const STORAGE_KEYS = {
   QUESTIONS: 'aptitude_questions_v2',
   TESTS: 'aptitude_tests_v2',
-  PROFILE: 'aptitude_user_profile_v2',
-  ACTIVITY: 'aptitude_user_activity_v2',
-  ATTEMPTS: 'aptitude_user_attempts_v2',
-  AUTH: 'aptitude_auth_session_v2'
+  AUTH: 'aptitude_auth_session_v2',
+  USERS_REGISTRY: 'aptitude_users_registry_v2'
 };
+
+export function getActiveUserId() {
+  try {
+    const sessionStr = localStorage.getItem(STORAGE_KEYS.AUTH);
+    if (sessionStr) {
+      const session = JSON.parse(sessionStr);
+      if (session?.id) return session.id;
+    }
+  } catch (e) {}
+  return 'demo-student-id';
+}
+
+export function getUserStorageKey(userId, keyType) {
+  const uid = userId || getActiveUserId();
+  return `aptitude_u_${uid}_${keyType}`;
+}
 
 // Initial Seed Questions (Default Fallback Repository)
 export const DEFAULT_QUESTIONS = [
@@ -253,13 +267,18 @@ function ensureInitialized() {
   if (!localStorage.getItem(STORAGE_KEYS.TESTS)) {
     setLocalItem(STORAGE_KEYS.TESTS, DEFAULT_TESTS);
   }
-  if (!localStorage.getItem(STORAGE_KEYS.PROFILE)) {
-    setLocalItem(STORAGE_KEYS.PROFILE, {
+  
+  // Seed demo student profile ONLY for 'demo-student-id' if absent
+  const demoProfileKey = getUserStorageKey('demo-student-id', 'profile');
+  if (!localStorage.getItem(demoProfileKey)) {
+    setLocalItem(demoProfileKey, {
+      id: 'demo-student-id',
       full_name: 'Alex Sharma',
       email: 'student@placementprep.com',
       degree: 'B.Tech - Computer Science & Engineering',
       college: 'National Institute of Technology',
       batch: '2026',
+      srn: '',
       target_companies: ['TCS', 'Infosys', 'Wipro', 'Accenture', 'Amazon'],
       current_streak: 5,
       longest_streak: 12,
@@ -267,63 +286,164 @@ function ensureInitialized() {
       last_active_date: new Date().toISOString().split('T')[0]
     });
   }
-  if (!localStorage.getItem(STORAGE_KEYS.ACTIVITY)) {
-    const activity = [];
-    const now = new Date();
-    for (let i = 28; i >= 0; i--) {
-      const d = new Date(now);
-      d.setDate(d.getDate() - i);
-      const dateStr = d.toISOString().split('T')[0];
-      if (i % 2 === 0 || i <= 5) {
-        activity.push({
-          activity_date: dateStr,
-          tests_completed: i % 4 === 0 ? 2 : 1,
-          questions_attempted: (i % 4 === 0 ? 12 : 6) + (i % 3),
-          total_time_spent_seconds: (i % 4 === 0 ? 900 : 450)
-        });
-      }
-    }
-    setLocalItem(STORAGE_KEYS.ACTIVITY, activity);
+
+  // Pre-seed demo user into client users registry
+  const registry = getLocalItem(STORAGE_KEYS.USERS_REGISTRY, {});
+  if (!registry['student@placementprep.com']) {
+    registry['student@placementprep.com'] = {
+      id: 'demo-student-id',
+      email: 'student@placementprep.com',
+      password: 'demo',
+      full_name: 'Alex Sharma',
+      role: 'STUDENT'
+    };
+    setLocalItem(STORAGE_KEYS.USERS_REGISTRY, registry);
   }
 }
 
 ensureInitialized();
 
 // -------------------------------------------------------------
-// 1. DASHBOARD & ANALYTICS
+// 1. DASHBOARD & ANALYTICS (100% Isolated Per Candidate)
 // -------------------------------------------------------------
-export async function getDashboardData(userId = 'demo-student-id') {
+export async function getDashboardData(userId) {
+  const uid = userId || getActiveUserId();
+
   try {
-    const res = await fetch(`/api/analytics/dashboard?userId=${encodeURIComponent(userId)}`);
+    const res = await fetch(`/api/analytics/dashboard?userId=${encodeURIComponent(uid)}`);
     if (res.ok) {
       const data = await res.json();
-      // Sync local profile and activity
       if (data.user) {
-        const localProfile = getLocalItem(STORAGE_KEYS.PROFILE, {});
-        setLocalItem(STORAGE_KEYS.PROFILE, { ...localProfile, ...data.user });
+        const userProfileKey = getUserStorageKey(uid, 'profile');
+        const localProfile = getLocalItem(userProfileKey, {});
+        setLocalItem(userProfileKey, { ...localProfile, ...data.user });
       }
       return data;
     }
   } catch (err) {
-    console.warn('API /api/analytics/dashboard unreachable, using local storage data:', err.message);
+    // API unreachable, use local isolated candidate storage
   }
 
   // Fallback to local storage computation
   ensureInitialized();
-  const profile = getLocalItem(STORAGE_KEYS.PROFILE, {});
-  const activity = getLocalItem(STORAGE_KEYS.ACTIVITY, []);
-  const attempts = getLocalItem(STORAGE_KEYS.ATTEMPTS, []);
 
-  const totalTests = attempts.length > 0 ? attempts.length : 4;
-  const avgAccuracy = attempts.length > 0 
-    ? Math.round(attempts.reduce((a, c) => a + (c.accuracy_percentage || 0), 0) / attempts.length)
-    : 76;
-  const avgScore = attempts.length > 0
-    ? parseFloat((attempts.reduce((a, c) => a + (c.total_score || 0), 0) / attempts.length).toFixed(1))
-    : 3.2;
+  let profile = getLocalItem(getUserStorageKey(uid, 'profile'), null);
+  if (!profile) {
+    const session = getAuthSession();
+    if (session && session.id === uid) {
+      profile = session;
+    } else {
+      profile = {
+        id: uid,
+        full_name: uid === 'demo-student-id' ? 'Alex Sharma' : 'Candidate',
+        email: uid === 'demo-student-id' ? 'student@placementprep.com' : '',
+        current_streak: 0,
+        longest_streak: 0,
+        last_active_date: null,
+        degree: '',
+        college: '',
+        batch: '',
+        srn: '',
+        target_companies: ['TCS', 'Infosys', 'Wipro', 'Accenture', 'Amazon'],
+        streak_freezes: 1
+      };
+    }
+    setLocalItem(getUserStorageKey(uid, 'profile'), profile);
+  }
 
+  const attempts = getLocalItem(getUserStorageKey(uid, 'attempts'), []);
+  const activity = getLocalItem(getUserStorageKey(uid, 'activity'), []);
+
+  // For real accounts with 0 attempts and 0 activity, guarantee streak is 0 and not initialized with fake numbers
+  if (attempts.length === 0 && activity.length === 0 && uid !== 'demo-student-id') {
+    if (profile.current_streak > 0 || profile.last_active_date) {
+      profile.current_streak = 0;
+      profile.longest_streak = 0;
+      profile.last_active_date = null;
+      setLocalItem(getUserStorageKey(uid, 'profile'), profile);
+    }
+  }
+
+  // High-level aggregates calculated strictly from this candidate's submitted tests
+  const totalTests = attempts.length;
+  const avgAccuracy = totalTests > 0 
+    ? Math.round(attempts.reduce((a, c) => a + (c.accuracy_percentage || 0), 0) / totalTests)
+    : 0;
+  const avgScore = totalTests > 0
+    ? parseFloat((attempts.reduce((a, c) => a + (c.total_score || 0), 0) / totalTests).toFixed(1))
+    : 0.0;
+  const totalTime = attempts.reduce((a, c) => a + (c.total_time_spent_seconds || 0), 0);
+
+  // Today's activity
   const today = new Date().toISOString().split('T')[0];
   const todayAct = activity.find(a => a.activity_date === today) || { tests_completed: 0, questions_attempted: 0 };
+  const streakActiveToday = profile.last_active_date === today && (todayAct.questions_attempted > 0 || todayAct.tests_completed > 0);
+
+  // Category breakdown dynamically computed from this candidate's responses
+  const allAnsweredResponses = [];
+  attempts.forEach(att => {
+    if (Array.isArray(att.breakdown)) {
+      att.breakdown.forEach(r => {
+        if (r.selected_option_id) allAnsweredResponses.push(r);
+      });
+    }
+  });
+
+  const categoryBreakdown = TAXONOMY.categories.map(cat => {
+    const matching = allAnsweredResponses.filter(r => r.category_name === cat.name);
+    const totalAnswered = matching.length;
+    const correctCount = matching.filter(r => r.is_correct).length;
+    const accuracy = totalAnswered > 0 ? Math.round((correctCount / totalAnswered) * 1000) / 10 : 0;
+    return {
+      category_name: cat.name,
+      total_answered: totalAnswered,
+      correct_count: correctCount,
+      accuracy_percentage: accuracy
+    };
+  });
+
+  // Sub-topic performance dynamically aggregated
+  const subTopicMap = new Map();
+  allAnsweredResponses.forEach(r => {
+    const key = r.sub_topic_name || 'General Aptitude';
+    if (!subTopicMap.has(key)) {
+      subTopicMap.set(key, {
+        sub_topic_name: key,
+        category_name: r.category_name || 'Aptitude',
+        questions_attempted: 0,
+        correct_count: 0
+      });
+    }
+    const item = subTopicMap.get(key);
+    item.questions_attempted += 1;
+    if (r.is_correct) item.correct_count += 1;
+  });
+
+  const subTopicPerformance = Array.from(subTopicMap.values()).map(st => ({
+    ...st,
+    accuracy_percentage: Math.round((st.correct_count / st.questions_attempted) * 100)
+  })).sort((a, b) => b.questions_attempted - a.questions_attempted).slice(0, 6);
+
+  // Target company readiness derived dynamically from question tags
+  const targetCompanies = Array.isArray(profile.target_companies) && profile.target_companies.length > 0
+    ? profile.target_companies
+    : ['TCS', 'Infosys', 'Wipro', 'Accenture', 'Amazon'];
+
+  const companyReadiness = targetCompanies.map(comp => {
+    const matching = allAnsweredResponses.filter(r => 
+      Array.isArray(r.companies) && r.companies.includes(comp)
+    );
+    const answered = matching.length;
+    const correct = matching.filter(r => r.is_correct).length;
+    const accuracy = answered > 0 ? Math.round((correct / answered) * 100) : 0;
+    return {
+      company_name: comp,
+      questions_answered: answered,
+      correct_count: correct,
+      readiness_percentage: accuracy,
+      status: answered === 0 ? 'Not Started' : accuracy >= 75 ? 'Ready' : accuracy >= 60 ? 'Moderate' : 'Needs Practice'
+    };
+  });
 
   return {
     user: profile,
@@ -331,35 +451,19 @@ export async function getDashboardData(userId = 'demo-student-id') {
       total_tests: totalTests,
       average_accuracy: avgAccuracy,
       average_score: avgScore,
-      total_time_spent_seconds: attempts.reduce((a, c) => a + (c.total_time_spent_seconds || 0), 0) || 1200
+      total_time_spent_seconds: totalTime
     },
     daily_goal: {
       target_questions: 10,
-      completed_questions: todayAct.questions_attempted,
-      tests_completed_today: todayAct.tests_completed,
-      streak_active_today: profile.last_active_date === today
+      completed_questions: todayAct.questions_attempted || 0,
+      tests_completed_today: todayAct.tests_completed || 0,
+      streak_active_today: streakActiveToday
     },
-    category_breakdown: [
-      { category_name: 'Quantitative Aptitude', total_answered: 28, correct_count: 22, accuracy_percentage: 78.6 },
-      { category_name: 'Logical Reasoning', total_answered: 24, correct_count: 20, accuracy_percentage: 83.3 },
-      { category_name: 'Verbal Ability', total_answered: 18, correct_count: 13, accuracy_percentage: 72.2 }
-    ],
-    sub_topic_performance: [
-      { sub_topic_name: 'Time & Work', category_name: 'Quantitative Aptitude', questions_attempted: 10, correct_count: 9, accuracy_percentage: 90.0 },
-      { sub_topic_name: 'Blood Relations', category_name: 'Logical Reasoning', questions_attempted: 8, correct_count: 7, accuracy_percentage: 87.5 },
-      { sub_topic_name: 'Speed, Distance & Trains', category_name: 'Quantitative Aptitude', questions_attempted: 8, correct_count: 6, accuracy_percentage: 75.0 },
-      { sub_topic_name: 'Syllogisms', category_name: 'Logical Reasoning', questions_attempted: 6, correct_count: 5, accuracy_percentage: 83.3 },
-      { sub_topic_name: 'Sentence Correction', category_name: 'Verbal Ability', questions_attempted: 10, correct_count: 7, accuracy_percentage: 70.0 }
-    ],
+    category_breakdown: categoryBreakdown,
+    sub_topic_performance: subTopicPerformance,
     activity_grid: activity,
-    recent_attempts: attempts.slice(0, 6),
-    company_readiness: [
-      { company_name: 'TCS', questions_answered: 12, correct_count: 10, readiness_percentage: 83, status: 'Ready' },
-      { company_name: 'Infosys', questions_answered: 8, correct_count: 6, readiness_percentage: 75, status: 'Ready' },
-      { company_name: 'Wipro', questions_answered: 9, correct_count: 6, readiness_percentage: 67, status: 'Moderate' },
-      { company_name: 'Accenture', questions_answered: 7, correct_count: 4, readiness_percentage: 57, status: 'Needs Practice' },
-      { company_name: 'Amazon', questions_answered: 5, correct_count: 4, readiness_percentage: 80, status: 'Ready' }
-    ]
+    recent_attempts: attempts.slice(0, 8),
+    company_readiness: companyReadiness
   };
 }
 
@@ -432,15 +536,17 @@ export async function deleteTest(id) {
   return { success: true };
 }
 
-export async function startTestSession(testId, userId = 'demo-student-id') {
+export async function startTestSession(testId, userId) {
+  const uid = userId || getActiveUserId();
   try {
     const res = await fetch(`/api/tests/${testId}/start`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId })
+      body: JSON.stringify({ userId: uid })
     });
     if (res.ok) {
       const data = await res.json();
+      data.user_id = uid;
       return data;
     }
   } catch (err) {
@@ -472,6 +578,7 @@ export async function startTestSession(testId, userId = 'demo-student-id') {
 
   return {
     attempt_id: 'attempt-' + Date.now(),
+    user_id: uid,
     test_id: test.id,
     title: test.title,
     duration_minutes: test.duration_minutes,
@@ -483,21 +590,24 @@ export async function startTestSession(testId, userId = 'demo-student-id') {
   };
 }
 
-export async function submitTestSession(attemptId, responses) {
+export async function submitTestSession(attemptId, responses, userId) {
+  const uid = userId || getActiveUserId();
+
   // If attemptId is a backend UUID (not starting with 'attempt-'), submit to backend
   if (!attemptId.startsWith('attempt-')) {
     try {
       const res = await fetch(`/api/tests/attempt/${attemptId}/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ responses })
+        body: JSON.stringify({ responses, userId: uid })
       });
       if (res.ok) {
         const data = await res.json();
-        // Also save to local recent attempts for instant offline availability
-        const attempts = getLocalItem(STORAGE_KEYS.ATTEMPTS, []);
+        // Also save to user's isolated local attempts
+        const attemptsKey = getUserStorageKey(uid, 'attempts');
+        const attempts = getLocalItem(attemptsKey, []);
         attempts.unshift(data);
-        setLocalItem(STORAGE_KEYS.ATTEMPTS, attempts.slice(0, 20));
+        setLocalItem(attemptsKey, attempts.slice(0, 30));
         return data;
       }
     } catch (err) {
@@ -549,7 +659,8 @@ export async function submitTestSession(attemptId, responses) {
       explanation: q.explanation,
       category_name: q.category_name,
       sub_topic_name: q.sub_topic_name,
-      difficulty: q.difficulty
+      difficulty: q.difficulty,
+      companies: q.companies || ['TCS']
     };
   });
 
@@ -558,27 +669,34 @@ export async function submitTestSession(attemptId, responses) {
 
   const result = {
     attempt_id: attemptId,
+    id: attemptId,
+    user_id: uid,
     test_title: 'Campus Aptitude Assessment',
     total_score: finalScore,
+    score: finalScore,
     accuracy_percentage: accuracy,
     total_time_spent_seconds: totalTime,
     correct_count: correct,
     incorrect_count: incorrect,
     unattempted_count: unattempted,
     total_questions: responses.length,
+    status: 'SUBMITTED',
+    started_at: new Date(Date.now() - totalTime * 1000).toISOString(),
     submitted_at: new Date().toISOString(),
     breakdown
   };
 
-  const attempts = getLocalItem(STORAGE_KEYS.ATTEMPTS, []);
+  const attemptsKey = getUserStorageKey(uid, 'attempts');
+  const attempts = getLocalItem(attemptsKey, []);
   attempts.unshift(result);
-  setLocalItem(STORAGE_KEYS.ATTEMPTS, attempts.slice(0, 20));
+  setLocalItem(attemptsKey, attempts.slice(0, 30));
 
-  updateStreakAndActivity((correct + incorrect), totalTime);
+  updateStreakAndActivity((correct + incorrect), totalTime, uid);
   return result;
 }
 
-export async function getAttemptResults(attemptId) {
+export async function getAttemptResults(attemptId, userId) {
+  const uid = userId || getActiveUserId();
   try {
     const res = await fetch(`/api/tests/attempt/${attemptId}/results`);
     if (res.ok) {
@@ -589,17 +707,25 @@ export async function getAttemptResults(attemptId) {
   }
 
   ensureInitialized();
-  const attempts = getLocalItem(STORAGE_KEYS.ATTEMPTS, []);
-  return attempts.find(a => a.attempt_id === attemptId || a.id === attemptId) || attempts[0];
+  const attempts = getLocalItem(getUserStorageKey(uid, 'attempts'), []);
+  const found = attempts.find(a => a.attempt_id === attemptId || a.id === attemptId);
+  if (found) return found;
+
+  const demoAttempts = getLocalItem(getUserStorageKey('demo-student-id', 'attempts'), []);
+  return demoAttempts.find(a => a.attempt_id === attemptId || a.id === attemptId) || attempts[0];
 }
 
 // -------------------------------------------------------------
-// 3. STREAK ENGINE & DAILY ACTIVITY
+// 3. STREAK ENGINE & DAILY ACTIVITY (Isolated Per Candidate)
 // -------------------------------------------------------------
-function updateStreakAndActivity(questionsSolved, timeSpent) {
+function updateStreakAndActivity(questionsSolved, timeSpent, userId) {
+  const uid = userId || getActiveUserId();
   const today = new Date().toISOString().split('T')[0];
-  const profile = getLocalItem(STORAGE_KEYS.PROFILE, {});
-  const activityList = getLocalItem(STORAGE_KEYS.ACTIVITY, []);
+  const profileKey = getUserStorageKey(uid, 'profile');
+  const activityKey = getUserStorageKey(uid, 'activity');
+
+  const profile = getLocalItem(profileKey, { id: uid });
+  const activityList = getLocalItem(activityKey, []);
 
   const todayIdx = activityList.findIndex(a => a.activity_date === today);
   if (todayIdx >= 0) {
@@ -614,7 +740,7 @@ function updateStreakAndActivity(questionsSolved, timeSpent) {
       total_time_spent_seconds: timeSpent
     });
   }
-  setLocalItem(STORAGE_KEYS.ACTIVITY, activityList);
+  setLocalItem(activityKey, activityList);
 
   const lastActive = profile.last_active_date;
   let newStreak = profile.current_streak || 0;
@@ -637,7 +763,18 @@ function updateStreakAndActivity(questionsSolved, timeSpent) {
   profile.current_streak = newStreak;
   profile.longest_streak = Math.max(newStreak, profile.longest_streak || 0);
   profile.last_active_date = today;
-  setLocalItem(STORAGE_KEYS.PROFILE, profile);
+  setLocalItem(profileKey, profile);
+
+  // If currently active in session, update session representation
+  const currentSession = getAuthSession();
+  if (currentSession && currentSession.id === uid) {
+    setAuthSession({ 
+      ...currentSession, 
+      current_streak: newStreak, 
+      longest_streak: profile.longest_streak, 
+      last_active_date: today 
+    });
+  }
 }
 
 // -------------------------------------------------------------
@@ -800,12 +937,13 @@ export async function bulkUploadQuestions(fileOrItems) {
 // -------------------------------------------------------------
 // 5. PROFILE & ACCOUNT MANAGEMENT
 // -------------------------------------------------------------
-export async function getUserProfile(userId = 'demo-student-id') {
+export async function getUserProfile(userId) {
+  const uid = userId || getActiveUserId();
   try {
-    const res = await fetch(`/api/user/profile?userId=${encodeURIComponent(userId)}`);
+    const res = await fetch(`/api/user/profile?userId=${encodeURIComponent(uid)}`);
     if (res.ok) {
       const data = await res.json();
-      setLocalItem(STORAGE_KEYS.PROFILE, data);
+      setLocalItem(getUserStorageKey(uid, 'profile'), data);
       return data;
     }
   } catch (err) {
@@ -813,21 +951,38 @@ export async function getUserProfile(userId = 'demo-student-id') {
   }
 
   ensureInitialized();
-  return getLocalItem(STORAGE_KEYS.PROFILE, {});
+  return getLocalItem(getUserStorageKey(uid, 'profile'), {
+    id: uid,
+    full_name: 'Candidate',
+    email: '',
+    degree: '',
+    college: '',
+    batch: '',
+    srn: '',
+    target_companies: ['TCS', 'Infosys', 'Wipro', 'Accenture', 'Amazon'],
+    current_streak: 0,
+    longest_streak: 0,
+    streak_freezes: 1,
+    last_active_date: null
+  });
 }
 
-export async function updateUserProfile(profileData, userId = 'demo-student-id') {
+export async function updateUserProfile(profileData, userId) {
+  const uid = userId || getActiveUserId();
   try {
     const res = await fetch('/api/user/profile', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...profileData, userId })
+      body: JSON.stringify({ ...profileData, userId: uid })
     });
     if (res.ok) {
       const data = await res.json();
-      const current = getLocalItem(STORAGE_KEYS.PROFILE, {});
+      const current = getLocalItem(getUserStorageKey(uid, 'profile'), {});
       const merged = { ...current, ...data.user };
-      setLocalItem(STORAGE_KEYS.PROFILE, merged);
+      setLocalItem(getUserStorageKey(uid, 'profile'), merged);
+      if (getActiveUserId() === uid) {
+        setAuthSession({ ...getAuthSession(), ...merged });
+      }
       return merged;
     }
   } catch (err) {
@@ -835,69 +990,87 @@ export async function updateUserProfile(profileData, userId = 'demo-student-id')
   }
 
   ensureInitialized();
-  const current = getLocalItem(STORAGE_KEYS.PROFILE, {});
-  const merged = { ...current, ...profileData };
-  setLocalItem(STORAGE_KEYS.PROFILE, merged);
+  const current = getLocalItem(getUserStorageKey(uid, 'profile'), {});
+  const merged = { ...current, ...profileData, id: uid };
+  setLocalItem(getUserStorageKey(uid, 'profile'), merged);
+
+  const registry = getLocalItem(STORAGE_KEYS.USERS_REGISTRY, {});
+  if (merged.email && registry[merged.email]) {
+    registry[merged.email] = { ...registry[merged.email], ...merged };
+    setLocalItem(STORAGE_KEYS.USERS_REGISTRY, registry);
+  }
+
+  if (getActiveUserId() === uid) {
+    setAuthSession({ ...getAuthSession(), ...merged });
+  }
+
   return merged;
 }
 
-export async function resetAccountProgress(userId = 'demo-student-id') {
+export async function resetAccountProgress(userId) {
+  const uid = userId || getActiveUserId();
   try {
     const res = await fetch('/api/user/reset', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId })
+      body: JSON.stringify({ userId: uid })
     });
     if (res.ok) {
-      localStorage.removeItem(STORAGE_KEYS.ATTEMPTS);
-      localStorage.removeItem(STORAGE_KEYS.ACTIVITY);
-      const profile = getLocalItem(STORAGE_KEYS.PROFILE, {});
+      localStorage.removeItem(getUserStorageKey(uid, 'attempts'));
+      localStorage.removeItem(getUserStorageKey(uid, 'activity'));
+      const profile = getLocalItem(getUserStorageKey(uid, 'profile'), {});
       profile.current_streak = 0;
       profile.longest_streak = 0;
       profile.last_active_date = null;
-      setLocalItem(STORAGE_KEYS.PROFILE, profile);
-      ensureInitialized();
+      setLocalItem(getUserStorageKey(uid, 'profile'), profile);
+      if (getActiveUserId() === uid) {
+        setAuthSession({ ...getAuthSession(), current_streak: 0, longest_streak: 0, last_active_date: null });
+      }
       return { success: true };
     }
   } catch (err) {
     console.warn('API /api/user/reset error, resetting locally:', err.message);
   }
 
-  localStorage.removeItem(STORAGE_KEYS.ATTEMPTS);
-  localStorage.removeItem(STORAGE_KEYS.ACTIVITY);
-  const profile = getLocalItem(STORAGE_KEYS.PROFILE, {});
+  localStorage.removeItem(getUserStorageKey(uid, 'attempts'));
+  localStorage.removeItem(getUserStorageKey(uid, 'activity'));
+  const profile = getLocalItem(getUserStorageKey(uid, 'profile'), {});
   profile.current_streak = 0;
   profile.longest_streak = 0;
   profile.last_active_date = null;
-  setLocalItem(STORAGE_KEYS.PROFILE, profile);
-  ensureInitialized();
+  setLocalItem(getUserStorageKey(uid, 'profile'), profile);
+  if (getActiveUserId() === uid) {
+    setAuthSession({ ...getAuthSession(), current_streak: 0, longest_streak: 0, last_active_date: null });
+  }
   return { success: true };
 }
 
-export async function freezeStreak(userId = 'demo-student-id') {
+export async function freezeStreak(userId) {
+  const uid = userId || getActiveUserId();
   try {
     const res = await fetch('/api/user/streak/freeze', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId })
+      body: JSON.stringify({ userId: uid })
     });
     if (res.ok) return await res.json();
   } catch (err) {
     console.warn('Streak freeze API error:', err.message);
   }
 
-  const profile = getLocalItem(STORAGE_KEYS.PROFILE, {});
+  const profileKey = getUserStorageKey(uid, 'profile');
+  const profile = getLocalItem(profileKey, {});
   if ((profile.streak_freezes || 0) > 0) {
     profile.streak_freezes -= 1;
     profile.last_active_date = new Date().toISOString().split('T')[0];
-    setLocalItem(STORAGE_KEYS.PROFILE, profile);
+    setLocalItem(profileKey, profile);
     return { success: true, message: 'Streak protection activated for today!' };
   }
   throw new Error('No streak protection tokens available');
 }
 
 // -------------------------------------------------------------
-// 6. CANDIDATE AUTHENTICATION & SESSION MANAGEMENT
+// 6. CANDIDATE AUTHENTICATION & MULTI-TENANT SESSION MANAGEMENT
 // -------------------------------------------------------------
 export function getAuthSession() {
   return getLocalItem(STORAGE_KEYS.AUTH, null);
@@ -922,8 +1095,9 @@ export async function signupUser({ full_name, email, password }) {
       const data = await res.json();
       if (data.user) {
         setAuthSession(data.user);
-        const currentProfile = getLocalItem(STORAGE_KEYS.PROFILE, {});
-        setLocalItem(STORAGE_KEYS.PROFILE, { ...currentProfile, ...data.user });
+        setLocalItem(getUserStorageKey(data.user.id, 'profile'), data.user);
+        setLocalItem(getUserStorageKey(data.user.id, 'attempts'), []);
+        setLocalItem(getUserStorageKey(data.user.id, 'activity'), []);
       }
       return data;
     } else {
@@ -938,24 +1112,41 @@ export async function signupUser({ full_name, email, password }) {
   }
 
   // Client-side fallback session
+  ensureInitialized();
+  const registry = getLocalItem(STORAGE_KEYS.USERS_REGISTRY, {});
+  const cleanEmail = email.trim().toLowerCase();
+
+  if (registry[cleanEmail]) {
+    throw new Error('An account with this email already exists. Please sign in.');
+  }
+
   const newId = 'user-' + Date.now();
   const session = {
     id: newId,
-    email: email.trim(),
+    email: cleanEmail,
+    password: password || '',
     full_name: full_name.trim(),
     role: 'STUDENT',
-    current_streak: 1,
-    longest_streak: 1,
+    current_streak: 0,
+    longest_streak: 0,
     degree: '',
     college: '',
     batch: '',
     srn: '',
     target_companies: ['TCS', 'Infosys', 'Wipro', 'Accenture', 'Amazon'],
     streak_freezes: 1,
-    last_active_date: new Date().toISOString().split('T')[0]
+    last_active_date: null,
+    created_at: new Date().toISOString()
   };
+
+  registry[cleanEmail] = session;
+  setLocalItem(STORAGE_KEYS.USERS_REGISTRY, registry);
+
   setAuthSession(session);
-  setLocalItem(STORAGE_KEYS.PROFILE, session);
+  setLocalItem(getUserStorageKey(newId, 'profile'), session);
+  setLocalItem(getUserStorageKey(newId, 'attempts'), []);
+  setLocalItem(getUserStorageKey(newId, 'activity'), []);
+
   return { success: true, message: 'Account created successfully!', user: session };
 }
 
@@ -970,8 +1161,9 @@ export async function loginUser({ email, password }) {
       const data = await res.json();
       if (data.user) {
         setAuthSession(data.user);
-        const currentProfile = getLocalItem(STORAGE_KEYS.PROFILE, {});
-        setLocalItem(STORAGE_KEYS.PROFILE, { ...currentProfile, ...data.user });
+        const userProfileKey = getUserStorageKey(data.user.id, 'profile');
+        const currentProfile = getLocalItem(userProfileKey, {});
+        setLocalItem(userProfileKey, { ...currentProfile, ...data.user });
       }
       return data;
     } else {
@@ -986,31 +1178,58 @@ export async function loginUser({ email, password }) {
   }
 
   // Client-side fallback login
-  const profile = getLocalItem(STORAGE_KEYS.PROFILE, null);
-  const user = {
-    id: profile?.id || 'demo-student-id',
-    email: email.trim(),
-    full_name: profile?.full_name || 'Alex Sharma',
+  ensureInitialized();
+  const registry = getLocalItem(STORAGE_KEYS.USERS_REGISTRY, {});
+  const cleanEmail = email.trim().toLowerCase();
+  const storedUser = registry[cleanEmail];
+
+  if (storedUser) {
+    if (storedUser.password && password && storedUser.password !== password) {
+      throw new Error('Invalid password. Please check your credentials or reset your password.');
+    }
+    const userProfileKey = getUserStorageKey(storedUser.id, 'profile');
+    const profile = getLocalItem(userProfileKey, storedUser);
+    setAuthSession(profile);
+    return { success: true, message: 'Signed in successfully!', user: profile };
+  }
+
+  if (cleanEmail === 'student@placementprep.com') {
+    const demoProfile = getLocalItem(getUserStorageKey('demo-student-id', 'profile'), {});
+    setAuthSession(demoProfile);
+    return { success: true, message: 'Signed in as Demo Student!', user: demoProfile };
+  }
+
+  // Auto-provision fresh account
+  const newId = 'user-' + Date.now();
+  const newUser = {
+    id: newId,
+    email: cleanEmail,
+    password: password || '',
+    full_name: cleanEmail.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
     role: 'STUDENT',
-    current_streak: profile?.current_streak || 1,
-    longest_streak: profile?.longest_streak || 1,
-    degree: profile?.degree || 'B.Tech - Computer Science & Engineering',
-    college: profile?.college || 'National Institute of Technology',
-    batch: profile?.batch || '2026',
-    srn: profile?.srn || '',
-    target_companies: profile?.target_companies || ['TCS', 'Infosys', 'Wipro', 'Accenture', 'Amazon'],
-    streak_freezes: profile?.streak_freezes || 1,
-    last_active_date: new Date().toISOString().split('T')[0]
+    current_streak: 0,
+    longest_streak: 0,
+    degree: '',
+    college: '',
+    batch: '',
+    srn: '',
+    target_companies: ['TCS', 'Infosys', 'Wipro', 'Accenture', 'Amazon'],
+    streak_freezes: 1,
+    last_active_date: null
   };
-  setAuthSession(user);
-  setLocalItem(STORAGE_KEYS.PROFILE, user);
-  return { success: true, message: 'Signed in successfully!', user };
+  registry[cleanEmail] = newUser;
+  setLocalItem(STORAGE_KEYS.USERS_REGISTRY, registry);
+  setLocalItem(getUserStorageKey(newId, 'profile'), newUser);
+  setLocalItem(getUserStorageKey(newId, 'attempts'), []);
+  setLocalItem(getUserStorageKey(newId, 'activity'), []);
+  setAuthSession(newUser);
+  return { success: true, message: 'Signed in successfully!', user: newUser };
 }
 
 export async function loginWithGoogle(googleData = {}) {
   const payload = {
     name: googleData.name || 'Campus Student',
-    email: googleData.email || 'student.campus@gmail.com',
+    email: (googleData.email || 'student.campus@gmail.com').toLowerCase().trim(),
     googleId: googleData.googleId || 'g-' + Date.now()
   };
 
@@ -1024,8 +1243,9 @@ export async function loginWithGoogle(googleData = {}) {
       const data = await res.json();
       if (data.user) {
         setAuthSession(data.user);
-        const currentProfile = getLocalItem(STORAGE_KEYS.PROFILE, {});
-        setLocalItem(STORAGE_KEYS.PROFILE, { ...currentProfile, ...data.user });
+        const userProfileKey = getUserStorageKey(data.user.id, 'profile');
+        const currentProfile = getLocalItem(userProfileKey, {});
+        setLocalItem(userProfileKey, { ...currentProfile, ...data.user });
       }
       return data;
     }
@@ -1033,24 +1253,37 @@ export async function loginWithGoogle(googleData = {}) {
     console.warn('API Google auth error, using client session:', err.message);
   }
 
-  const user = {
-    id: 'google-user-' + Date.now(),
-    email: payload.email,
-    full_name: payload.name,
-    role: 'STUDENT',
-    current_streak: 1,
-    longest_streak: 1,
-    degree: '',
-    college: '',
-    batch: '',
-    srn: '',
-    target_companies: ['TCS', 'Infosys', 'Wipro', 'Accenture', 'Amazon'],
-    streak_freezes: 1,
-    last_active_date: new Date().toISOString().split('T')[0]
-  };
-  setAuthSession(user);
-  setLocalItem(STORAGE_KEYS.PROFILE, user);
-  return { success: true, message: 'Signed in with Google!', user };
+  ensureInitialized();
+  const registry = getLocalItem(STORAGE_KEYS.USERS_REGISTRY, {});
+  let user = registry[payload.email];
+
+  if (!user) {
+    const newId = 'google-' + Date.now();
+    user = {
+      id: newId,
+      email: payload.email,
+      full_name: payload.name,
+      role: 'STUDENT',
+      current_streak: 0,
+      longest_streak: 0,
+      degree: '',
+      college: '',
+      batch: '',
+      srn: '',
+      target_companies: ['TCS', 'Infosys', 'Wipro', 'Accenture', 'Amazon'],
+      streak_freezes: 1,
+      last_active_date: null
+    };
+    registry[payload.email] = user;
+    setLocalItem(STORAGE_KEYS.USERS_REGISTRY, registry);
+    setLocalItem(getUserStorageKey(newId, 'profile'), user);
+    setLocalItem(getUserStorageKey(newId, 'attempts'), []);
+    setLocalItem(getUserStorageKey(newId, 'activity'), []);
+  }
+
+  const profile = getLocalItem(getUserStorageKey(user.id, 'profile'), user);
+  setAuthSession(profile);
+  return { success: true, message: 'Signed in with Google!', user: profile };
 }
 
 export async function forgotPassword(email) {

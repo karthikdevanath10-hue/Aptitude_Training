@@ -6,15 +6,17 @@ import {
 import StreakHeatmap from './StreakHeatmap';
 import { getDashboardData } from '../services/dataService';
 
-export default function Dashboard({ onStartTest, onSelectAttempt, onNavigateView }) {
+export default function Dashboard({ onStartTest, onSelectAttempt, onNavigateView, currentUser, userId }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  const targetUserId = userId || currentUser?.id;
+
   const fetchMetrics = async (isManual = false) => {
     if (isManual) setRefreshing(true);
     try {
-      const result = await getDashboardData();
+      const result = await getDashboardData(targetUserId);
       setData(result);
     } catch (err) {
       console.error('Failed to load dashboard:', err);
@@ -26,7 +28,7 @@ export default function Dashboard({ onStartTest, onSelectAttempt, onNavigateView
 
   useEffect(() => {
     fetchMetrics();
-  }, []);
+  }, [targetUserId]);
 
   if (loading) {
     return (
@@ -100,7 +102,9 @@ export default function Dashboard({ onStartTest, onSelectAttempt, onNavigateView
             <span className="font-bold text-amber-200">
               {dailyGoal.streak_active_today 
                 ? `🔥 Great job! You solved questions today and extended your ${currentStreak}-day streak!` 
-                : `🔥 Keep your streak alive! Solve a test today to advance your ${currentStreak}-day momentum.`}
+                : currentStreak > 0
+                ? `🔥 Keep your streak alive! Solve a test today to advance your ${currentStreak}-day momentum.`
+                : `🔥 Start your streak! Solve your first assessment today to begin your streak momentum.`}
             </span>
           </div>
 
@@ -200,7 +204,9 @@ export default function Dashboard({ onStartTest, onSelectAttempt, onNavigateView
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-xs text-slate-900 dark:text-white">{comp.company_name}</span>
                   <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                    comp.readiness_percentage >= 75
+                    comp.status === 'Not Started'
+                      ? 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                      : comp.readiness_percentage >= 75
                       ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
                       : comp.readiness_percentage >= 60
                       ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
@@ -212,7 +218,9 @@ export default function Dashboard({ onStartTest, onSelectAttempt, onNavigateView
                 <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
                   <div 
                     className={`h-full rounded-full ${
-                      comp.readiness_percentage >= 75 ? 'bg-emerald-500' : comp.readiness_percentage >= 60 ? 'bg-amber-500' : 'bg-rose-500'
+                      comp.status === 'Not Started'
+                        ? 'bg-slate-300 dark:bg-slate-700'
+                        : comp.readiness_percentage >= 75 ? 'bg-emerald-500' : comp.readiness_percentage >= 60 ? 'bg-amber-500' : 'bg-rose-500'
                     }`}
                     style={{ width: `${comp.readiness_percentage}%` }}
                   />
@@ -282,53 +290,61 @@ export default function Dashboard({ onStartTest, onSelectAttempt, onNavigateView
           </div>
 
           <div className="space-y-3">
-            {subTopics.map((st, idx) => (
-              <div 
-                key={idx} 
-                className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-slate-700 transition-colors"
-              >
-                <div>
-                  <div className="text-sm font-bold text-slate-900 dark:text-slate-100">{st.sub_topic_name}</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">{st.category_name}</div>
-                </div>
-                <div className="text-right">
-                  <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-bold ${
-                    st.accuracy_percentage >= 75 
-                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                      : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
-                  }`}>
-                    {st.accuracy_percentage}% Accuracy
-                  </span>
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    {st.correct_count}/{st.questions_attempted} Solved
+            {subTopics.length > 0 ? (
+              subTopics.map((st, idx) => (
+                <div 
+                  key={idx} 
+                  className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-slate-700 transition-colors"
+                >
+                  <div>
+                    <div className="text-sm font-bold text-slate-900 dark:text-slate-100">{st.sub_topic_name}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">{st.category_name}</div>
+                  </div>
+                  <div className="text-right">
+                    <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-bold ${
+                      st.accuracy_percentage >= 75 
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                        : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
+                    }`}>
+                      {st.accuracy_percentage}% Accuracy
+                    </span>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      {st.correct_count}/{st.questions_attempted} Solved
+                    </div>
                   </div>
                 </div>
+              ))
+            ) : (
+              <div className="p-6 text-center rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
+                <Award className="w-8 h-8 text-slate-400 mx-auto" />
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">No Sub-topic Insights Yet</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Complete mock assessments to automatically generate strength & weakness analytics across high-frequency topics.</p>
               </div>
-            ))}
+            )}
           </div>
         </div>
 
       </div>
 
       {/* Recent Test History */}
-      {recentAttempts.length > 0 && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-4 transition-colors">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
-              <Clock className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-              <span>Recent Assessment Submissions</span>
-            </h3>
-            {onNavigateView && (
-              <button
-                onClick={() => onNavigateView('profile')}
-                className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center space-x-1 cursor-pointer"
-              >
-                <span>View Full Transcript</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-4 transition-colors">
+        <div className="flex items-center justify-between">
+          <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+            <Clock className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+            <span>Recent Assessment Submissions</span>
+          </h3>
+          {onNavigateView && recentAttempts.length > 0 && (
+            <button
+              onClick={() => onNavigateView('profile')}
+              className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center space-x-1 cursor-pointer"
+            >
+              <span>View Full Transcript</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
 
+        {recentAttempts.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
@@ -371,8 +387,20 @@ export default function Dashboard({ onStartTest, onSelectAttempt, onNavigateView
               </tbody>
             </table>
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="p-8 text-center rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">No Assessments Completed Yet</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Launch your first mock test to evaluate your readiness with corporate negative marking.</p>
+            <button
+              onClick={() => onStartTest(null)}
+              className="mt-2 inline-flex items-center space-x-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>Launch First Assessment</span>
+            </button>
+          </div>
+        )}
+      </div>
 
     </div>
   );

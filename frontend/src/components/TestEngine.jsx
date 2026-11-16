@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { submitTestSession } from '../services/dataService';
 
-export default function TestEngine({ testId, attemptData, onTestSubmitted, onExit, theme, onToggleTheme }) {
+export default function TestEngine({ testId, attemptData, onTestSubmitted, onExit, theme, onToggleTheme, userId }) {
   const questions = attemptData?.questions || [];
   const attemptId = attemptData?.attempt_id;
   const expiresAt = new Date(attemptData?.expires_at).getTime();
@@ -187,7 +187,8 @@ export default function TestEngine({ testId, attemptData, onTestSubmitted, onExi
     });
 
     try {
-      const data = await submitTestSession(attemptId, payloadResponses);
+      const targetUid = userId || attemptData?.user_id;
+      const data = await submitTestSession(attemptId, payloadResponses, targetUid);
       localStorage.removeItem(storageKey);
       onTestSubmitted(data);
     } catch (err) {

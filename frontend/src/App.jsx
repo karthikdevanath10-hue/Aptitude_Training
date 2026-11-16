@@ -13,16 +13,16 @@ import {
 } from './services/dataService';
 
 export default function App() {
-  const [currentView, setCurrentView] = useState('dashboard'); // 'dashboard' | 'tests' | 'active_test' | 'result' | 'admin' | 'profile'
-  const [activeTestAttempt, setActiveTestAttempt] = useState(null);
-  const [lastResultData, setLastResultData] = useState(null);
-  const [userStreak, setUserStreak] = useState(5);
-  const [candidateName, setCandidateName] = useState('Alex Sharma');
-  const [savedResumeAttemptId, setSavedResumeAttemptId] = useState(null);
-
   // Authentication State: Check if user has an active session
   const [currentUser, setCurrentUser] = useState(() => getAuthSession());
   const [initialProfileEdit, setInitialProfileEdit] = useState(false);
+
+  const [currentView, setCurrentView] = useState('dashboard'); // 'dashboard' | 'tests' | 'active_test' | 'result' | 'admin' | 'profile'
+  const [activeTestAttempt, setActiveTestAttempt] = useState(null);
+  const [lastResultData, setLastResultData] = useState(null);
+  const [userStreak, setUserStreak] = useState(() => currentUser?.current_streak || 0);
+  const [candidateName, setCandidateName] = useState(() => currentUser?.full_name || 'Candidate');
+  const [savedResumeAttemptId, setSavedResumeAttemptId] = useState(null);
 
   // Theme Management: Corporate Light (White & Blue) by default, togglable to Dark
   const [theme, setTheme] = useState(() => {
@@ -132,6 +132,7 @@ export default function App() {
     if (user?.full_name) {
       setCandidateName(user.full_name);
     }
+    setUserStreak(user?.current_streak || 0);
     if (isNewUser) {
       // Direct new user to profile page in edit mode to complete academic details
       setInitialProfileEdit(true);
@@ -146,6 +147,8 @@ export default function App() {
   const handleLogout = () => {
     logoutUser();
     setCurrentUser(null);
+    setCandidateName('Candidate');
+    setUserStreak(0);
     setInitialProfileEdit(false);
     setCurrentView('dashboard');
   };
@@ -181,6 +184,8 @@ export default function App() {
             onStartTest={handleStartTest} 
             onSelectAttempt={handleSelectPastAttempt} 
             onNavigateView={setCurrentView}
+            currentUser={currentUser}
+            userId={currentUser?.id}
           />
         )}
 
@@ -196,6 +201,7 @@ export default function App() {
             onExit={() => setCurrentView('dashboard')}
             theme={theme}
             onToggleTheme={toggleTheme}
+            userId={currentUser?.id}
           />
         )}
 
@@ -217,6 +223,8 @@ export default function App() {
             theme={theme}
             onToggleTheme={toggleTheme}
             initialEdit={initialProfileEdit}
+            currentUser={currentUser}
+            userId={currentUser?.id}
           />
         )}
       </main>

@@ -15,8 +15,10 @@ import {
   getDashboardData,
   getTests,
   getAuthSession,
+  loginWithGoogle,
   logoutUser,
 } from './services/dataService';
+import { supabase } from './services/supabaseClient';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(() => getAuthSession());
@@ -94,6 +96,49 @@ export default function App() {
     }
   }, [currentView, currentUser]);
 
+  // Complete Google OAuth redirect login automatically
+  useEffect(() => {
+    if (!supabase) return undefined;
+
+    const syncOAuthUser = async (session) => {
+      const oauthEmail = session?.user?.email;
+      if (!oauthEmail) return;
+      const existing = getAuthSession();
+      if (existing && existing.email?.toLowerCase() === oauthEmail.toLowerCase()) return;
+
+      try {
+        const oauthName =
+          session.user.user_metadata?.full_name ||
+          session.user.user_metadata?.name ||
+          oauthEmail.split('@')[0];
+        const res = await loginWithGoogle({
+          name: oauthName,
+          email: oauthEmail,
+          googleId: session.user.id,
+        });
+        if (res?.user) {
+          handleAuthSuccess(res.user, false);
+        }
+      } catch (err) {
+        console.warn('Google OAuth sync error:', err.message);
+      }
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (data?.session) syncOAuthUser(data.session);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' && session) {
+        syncOAuthUser(session);
+      }
+    });
+
+    return () => {
+      listener?.subscription?.unsubscribe();
+    };
+  }, []);
+
   const handleNavigateSection = (sectionId) => {
     setCurrentView('home');
     setTimeout(() => {
@@ -166,6 +211,9 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    if (supabase) {
+      supabase.auth.signOut().catch(() => {});
+    }
     logoutUser();
     setCurrentUser(null);
     setCandidateName('Candidate');

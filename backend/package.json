@@ -1,7 +1,7 @@
 {
   "name": "aptitude-backend",
   "version": "1.0.0",
-  "description": "Aptitude Training Platform API",
+  "description": "AptitudeX Platform API",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",

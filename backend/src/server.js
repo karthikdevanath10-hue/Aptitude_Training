@@ -40,7 +40,7 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'UP',
     database: supabase ? 'Supabase (Active)' : db ? 'SQLite (Active)' : 'Client Fallback / Serverless Mode',
-    message: 'Aptitude Training Backend API is running',
+    message: 'AptitudeX Backend API is running',
     timestamp: new Date().toISOString()
   });
 });
@@ -66,7 +66,7 @@ app.use('/api/user', userRouter);
 if (process.env.NODE_ENV !== 'production' || require.main === module) {
   app.listen(PORT, () => {
     console.log(`===============================================`);
-    console.log(`🚀 Aptitude Training Backend running on http://localhost:${PORT}`);
+    console.log(`🚀 AptitudeX Backend running on http://localhost:${PORT}`);
     console.log(`📁 Local Database: C:\\Aptitude\\backend\\data.db`);
     console.log(`===============================================`);
   });

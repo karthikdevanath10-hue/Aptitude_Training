@@ -1,5 +1,5 @@
 // =============================================================
-// APTITUDE TRAINING - UNIFIED DATA & API SERVICE LAYER
+// APTITUDEX - UNIFIED DATA & API SERVICE LAYER
 // Seamlessly communicates with Express/SQLite backend with
 // automatic, graceful fallback to persistent LocalStorage.
 // =============================================================

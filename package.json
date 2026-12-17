@@ -1,7 +1,7 @@
 {
-  "name": "aptitude-training",
+  "name": "aptitudex",
   "version": "1.0.0",
-  "description": "Aptitude Training Web Application",
+  "description": "AptitudeX Web Application",
   "scripts": {
     "dev": "concurrently -n \"BACKEND,FRONTEND\" -c \"blue,green\" \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:frontend": "cd frontend && npm run dev",
@@ -10,7 +10,7 @@
     "start:backend": "cd backend && npm start"
   },
   "keywords": [
-    "aptitude-training",
+    "aptitudex",
     "aptitude",
     "campus-recruitment",
     "mock-test"

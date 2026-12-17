@@ -220,7 +220,7 @@ export default function HomeView({
             About Us
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-xl mx-auto">
-            Learn more about the KauraHub Aptitude platform, our mission, and how we help students prepare for campus placements.
+            Learn more about the AptitudeX platform, our mission, and how we help students prepare for campus placements.
           </p>
         </div>
 

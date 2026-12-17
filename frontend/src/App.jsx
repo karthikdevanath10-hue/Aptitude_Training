@@ -420,7 +420,7 @@ export default function App() {
               </button>
             </div>
 
-            <div>&copy; {new Date().getFullYear()} KauraHub Aptitude. All rights reserved.</div>
+            <div>&copy; {new Date().getFullYear()} AptitudeX. All rights reserved.</div>
           </div>
         </footer>
       )}

@@ -53,6 +53,10 @@ router.post('/login', (req, res) => {
       return res.status(404).json({ error: 'No account found with this email. Please create an account.' });
     }
 
+    if (user.status === 'terminated') {
+      return res.status(403).json({ error: 'This account has been terminated by an administrator.' });
+    }
+
     // If password was set, check it (or allow demo bypass if empty)
     if (user.password && password && user.password !== password) {
       return res.status(401).json({ error: 'Invalid password. Please check your credentials or reset your password.' });
@@ -100,6 +104,10 @@ router.post('/google-auth', (req, res) => {
       `).run(id, email.toLowerCase().trim(), (name || 'Campus Student').trim());
 
       user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    }
+
+    if (user.status === 'terminated') {
+      return res.status(403).json({ error: 'This account has been terminated by an administrator.' });
     }
 
     res.json({
@@ -313,6 +321,71 @@ router.post('/streak/freeze', (req, res) => {
   `).run(today, userId);
 
   res.json({ success: true, message: 'Streak protection activated successfully for today!' });
+});
+
+// ADMIN: List all student users with progress summary
+router.get('/admin/list', (req, res) => {
+  try {
+    const users = db.prepare(`
+      SELECT
+        u.id,
+        u.email,
+        u.full_name,
+        u.role,
+        u.current_streak,
+        u.longest_streak,
+        u.last_active_date,
+        u.degree,
+        u.college,
+        u.batch,
+        u.srn,
+        COALESCE(u.status, 'active') AS status,
+        COUNT(ta.id) AS total_tests,
+        ROUND(COALESCE(AVG(ta.accuracy_percentage), 0), 1) AS average_accuracy,
+        ROUND(COALESCE(AVG(ta.score), 0), 2) AS average_score
+      FROM users u
+      LEFT JOIN test_attempts ta ON ta.user_id = u.id AND ta.status = 'SUBMITTED'
+      GROUP BY u.id
+      ORDER BY total_tests DESC, u.current_streak DESC, u.full_name ASC
+    `).all();
+
+    res.json({ users });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load users: ' + err.message });
+  }
+});
+
+// ADMIN: Terminate or reactivate a user account
+router.patch('/admin/:id/terminate', (req, res) => {
+  const { id } = req.params;
+  const nextStatus = req.body?.status === 'active' ? 'active' : 'terminated';
+
+  try {
+    const existing = db.prepare('SELECT id FROM users WHERE id = ?').get(id);
+    if (!existing) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    db.prepare('UPDATE users SET status = ? WHERE id = ?').run(nextStatus, id);
+    res.json({ success: true, id, status: nextStatus });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update user status: ' + err.message });
+  }
+});
+
+// ADMIN: Permanently delete a user account and their attempts
+router.delete('/admin/:id', (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const result = db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    if (result.changes === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    res.json({ success: true, deletedId: id });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to delete user: ' + err.message });
+  }
 });
 
 module.exports = router;

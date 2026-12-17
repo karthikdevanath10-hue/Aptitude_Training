@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { UserCheck, X, ArrowRight } from 'lucide-react';
 import Navbar from './components/Navbar';
 import Dashboard from './components/Dashboard';
 import TestList from './components/TestList';
@@ -15,9 +16,19 @@ import {
 export default function App() {
   // Authentication State: Check if user has an active session
   const [currentUser, setCurrentUser] = useState(() => getAuthSession());
+  const isAdmin = currentUser?.role === 'admin';
   const [initialProfileEdit, setInitialProfileEdit] = useState(false);
+  const [profilePromptDismissed, setProfilePromptDismissed] = useState(() => {
+    try {
+      return localStorage.getItem('aptitude_profile_prompt_dismissed') === 'true';
+    } catch {
+      return false;
+    }
+  });
 
-  const [currentView, setCurrentView] = useState('dashboard'); // 'dashboard' | 'tests' | 'active_test' | 'result' | 'admin' | 'profile'
+  const [currentView, setCurrentView] = useState(() =>
+    getAuthSession()?.role === 'admin' ? 'admin' : 'dashboard'
+  ); // 'dashboard' | 'tests' | 'active_test' | 'result' | 'admin' | 'profile'
   const [activeTestAttempt, setActiveTestAttempt] = useState(null);
   const [lastResultData, setLastResultData] = useState(null);
   const [userStreak, setUserStreak] = useState(() => currentUser?.current_streak || 0);
@@ -60,9 +71,11 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (currentUser) {
+    if (currentUser && currentUser.role !== 'admin') {
       if (currentUser.full_name) setCandidateName(currentUser.full_name);
       syncUserMetrics();
+    } else if (currentUser?.role === 'admin') {
+      setCandidateName(currentUser.full_name || 'Administrator');
     }
   }, [currentView, currentUser]);
 
@@ -126,22 +139,49 @@ export default function App() {
     syncUserMetrics();
   };
 
-  // Handle Authentication Completion
+  // Handle Authentication Completion — Admin lands on Admin Portal; Students ALWAYS land on Dashboard
   const handleAuthSuccess = (user, isNewUser = false) => {
     setCurrentUser(user);
     if (user?.full_name) {
       setCandidateName(user.full_name);
     }
     setUserStreak(user?.current_streak || 0);
-    if (isNewUser) {
-      // Direct new user to profile page in edit mode to complete academic details
-      setInitialProfileEdit(true);
-      setCurrentView('profile');
-    } else {
+    if (user?.role === 'admin') {
       setInitialProfileEdit(false);
-      setCurrentView('dashboard');
+      setCurrentView('admin');
+      return;
+    }
+    if (isNewUser) {
+      setProfilePromptDismissed(false);
+      try {
+        localStorage.removeItem('aptitude_profile_prompt_dismissed');
+      } catch {
+        // ignore storage errors
+      }
+    }
+    setInitialProfileEdit(false);
+    setCurrentView('dashboard');
+  };
+
+  const handleDismissProfilePrompt = () => {
+    setProfilePromptDismissed(true);
+    try {
+      localStorage.setItem('aptitude_profile_prompt_dismissed', 'true');
+    } catch {
+      // ignore storage errors
     }
   };
+
+  const handleOpenProfileEdit = () => {
+    setInitialProfileEdit(true);
+    setCurrentView('profile');
+  };
+
+  const needsProfileCompletion =
+    Boolean(currentUser) &&
+    !isAdmin &&
+    !profilePromptDismissed &&
+    (!currentUser.college || !currentUser.degree);
 
   // Logout Handler
   const handleLogout = () => {
@@ -154,7 +194,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200 selection:bg-blue-600 selection:text-white">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col md:flex-row font-sans selection:bg-blue-600 selection:text-white">
       
       {/* Authentication Gate: If not logged in on first visit, show Login/Signup Modal */}
       {!currentUser && (
@@ -164,7 +204,7 @@ export default function App() {
         />
       )}
 
-      {/* Show navigation bar on all pages except active distraction-free test */}
+      {/* Show sidebar & mobile nav on all pages except active distraction-free test */}
       {currentView !== 'active_test' && (
         <Navbar 
           currentView={currentView} 
@@ -174,79 +214,129 @@ export default function App() {
           onToggleTheme={toggleTheme}
           candidateName={candidateName}
           onLogout={handleLogout}
+          isAdmin={isAdmin}
         />
       )}
 
-      {/* Main Dynamic Viewport */}
-      <main className="flex-1 pb-16 md:pb-0">
-        {currentView === 'dashboard' && (
-          <Dashboard 
-            onStartTest={handleStartTest} 
-            onSelectAttempt={handleSelectPastAttempt} 
-            onNavigateView={setCurrentView}
-            currentUser={currentUser}
-            userId={currentUser?.id}
-          />
-        )}
-
-        {currentView === 'tests' && (
-          <TestList onStartTest={handleStartTest} />
-        )}
-
-        {currentView === 'active_test' && activeTestAttempt && (
-          <TestEngine
-            testId={activeTestAttempt.test_id}
-            attemptData={activeTestAttempt}
-            onTestSubmitted={handleTestSubmitted}
-            onExit={() => setCurrentView('dashboard')}
-            theme={theme}
-            onToggleTheme={toggleTheme}
-            userId={currentUser?.id}
-          />
-        )}
-
-        {currentView === 'result' && (
-          <ResultReport
-            resultData={lastResultData}
-            onBackToDashboard={() => setCurrentView('dashboard')}
-            onRetake={() => handleStartTest(lastResultData?.test_id)}
-          />
-        )}
-
-        {currentView === 'admin' && (
-          <AdminPortal />
-        )}
-
-        {currentView === 'profile' && (
-          <ProfileAccount
-            onSelectAttempt={handleSelectPastAttempt}
-            theme={theme}
-            onToggleTheme={toggleTheme}
-            initialEdit={initialProfileEdit}
-            currentUser={currentUser}
-            userId={currentUser?.id}
-          />
-        )}
-      </main>
-
-      {/* Persistent Corporate Footer */}
-      {currentView !== 'active_test' && (
-        <footer className="border-t border-slate-200 dark:border-slate-900 bg-white dark:bg-slate-950 py-6 mb-16 md:mb-0 text-center text-xs text-slate-500 dark:text-slate-400 transition-colors">
-          <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="flex items-center space-x-2">
-              <span className="font-bold text-blue-700 dark:text-blue-400">Aptitude Training</span>
-              <span>&bull;</span>
-              <span>Corporate Campus Recruitment Platform</span>
+      {/* Main Content Shell */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Main Dynamic Viewport */}
+        <main className="flex-1 pb-20 md:pb-8">
+          {currentView === 'dashboard' && needsProfileCompletion && (
+            <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-sm">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+                    <UserCheck className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-semibold text-slate-900 dark:text-slate-100 text-xs sm:text-sm">
+                      Complete your academic profile (optional)
+                    </div>
+                    <div className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400">
+                      Add your college, degree, or SRN anytime to personalize placement readiness.
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleOpenProfileEdit}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <span>Complete Profile</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDismissProfilePrompt}
+                    aria-label="Dismiss profile reminder"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center space-x-4">
-              <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
-                Full-Stack Sync Active (SQLite / Local Offline Fallback)
+          )}
+
+          {currentView === 'dashboard' && (
+            <Dashboard 
+              onStartTest={handleStartTest} 
+              onSelectAttempt={handleSelectPastAttempt} 
+              onNavigateView={setCurrentView}
+              currentUser={currentUser}
+              userId={currentUser?.id}
+            />
+          )}
+
+          {currentView === 'tests' && (
+            <TestList onStartTest={handleStartTest} />
+          )}
+
+          {currentView === 'active_test' && activeTestAttempt && (
+            <TestEngine
+              testId={activeTestAttempt.test_id}
+              attemptData={activeTestAttempt}
+              onTestSubmitted={handleTestSubmitted}
+              onExit={() => setCurrentView('dashboard')}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              userId={currentUser?.id}
+            />
+          )}
+
+          {currentView === 'result' && (
+            <ResultReport
+              resultData={lastResultData}
+              onBackToDashboard={() => setCurrentView('dashboard')}
+              onRetake={() => handleStartTest(lastResultData?.test_id)}
+            />
+          )}
+
+          {currentView === 'admin' && isAdmin && (
+            <AdminPortal />
+          )}
+
+          {currentView === 'admin' && !isAdmin && (
+            <Dashboard 
+              onStartTest={handleStartTest} 
+              onSelectAttempt={handleSelectPastAttempt} 
+              onNavigateView={setCurrentView}
+              currentUser={currentUser}
+              userId={currentUser?.id}
+            />
+          )}
+
+          {currentView === 'profile' && (
+            <ProfileAccount
+              onSelectAttempt={handleSelectPastAttempt}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              initialEdit={initialProfileEdit}
+              currentUser={currentUser}
+              userId={currentUser?.id}
+            />
+          )}
+        </main>
+
+        {/* Minimal Footer */}
+        {currentView !== 'active_test' && (
+          <footer className="border-t border-zinc-200/80 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/60 py-4 mb-16 md:mb-0 text-xs text-zinc-500 dark:text-zinc-400 transition-colors">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-zinc-800 dark:text-zinc-200">KauraHub Aptitude</span>
+                <span>&bull;</span>
+                <span>Campus Placement Preparation</span>
+              </div>
+              <span className="text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+                API Sync Active
               </span>
             </div>
-          </div>
-        </footer>
-      )}
+          </footer>
+        )}
+      </div>
 
     </div>
   );

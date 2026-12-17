@@ -1305,3 +1305,131 @@ export async function forgotPassword(email) {
     message: `A password reset link and verification token have been sent to ${email}.`
   };
 }
+
+export async function loginAdmin({ username, password }) {
+  const cleanUser = (username || '').trim().toLowerCase();
+  if (cleanUser !== 'admin' || password !== 'admin123') {
+    throw new Error('Invalid admin username or password.');
+  }
+
+  const adminSession = {
+    id: 'admin',
+    username: 'admin',
+    full_name: 'Administrator',
+    email: 'admin@kaurahub.local',
+    role: 'admin',
+    current_streak: 0,
+    longest_streak: 0
+  };
+
+  setAuthSession(adminSession);
+  return {
+    success: true,
+    message: 'Signed in as Administrator.',
+    user: adminSession
+  };
+}
+
+// -------------------------------------------------------------
+// 7. ADMIN USER MANAGEMENT (Progress, Terminate, Delete)
+// -------------------------------------------------------------
+export async function adminGetUsers() {
+  try {
+    const res = await fetch('/api/user/admin/list');
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.users)) {
+        return data.users;
+      }
+    }
+  } catch (err) {
+    console.warn('API adminGetUsers unreachable, using local fallback:', err.message);
+  }
+
+  ensureInitialized();
+  const registry = getLocalItem(STORAGE_KEYS.USERS_REGISTRY, {});
+  const list = Object.values(registry).map((u) => {
+    const attempts = getLocalItem(getUserStorageKey(u.id, 'attempts'), []);
+    const submitted = attempts.filter((a) => a.status === 'SUBMITTED');
+    const totalTests = submitted.length;
+    const avgAcc = totalTests
+      ? Number(
+          (
+            submitted.reduce((acc, a) => acc + (a.accuracy_percentage || 0), 0) /
+            totalTests
+          ).toFixed(1)
+        )
+      : 0;
+    const avgScore = totalTests
+      ? Number(
+          (submitted.reduce((acc, a) => acc + (a.score || 0), 0) / totalTests).toFixed(2)
+        )
+      : 0;
+    return {
+      ...u,
+      status: u.status || 'active',
+      total_tests: totalTests,
+      average_accuracy: avgAcc,
+      average_score: avgScore
+    };
+  });
+  return list;
+}
+
+export async function adminTerminateUser(userId, nextStatus = 'terminated') {
+  try {
+    const res = await fetch(`/api/user/admin/${encodeURIComponent(userId)}/terminate`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: nextStatus })
+    });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    console.warn('API adminTerminateUser unreachable, updating local:', err.message);
+  }
+
+  const registry = getLocalItem(STORAGE_KEYS.USERS_REGISTRY, {});
+  for (const key of Object.keys(registry)) {
+    if (registry[key].id === userId) {
+      registry[key].status = nextStatus;
+    }
+  }
+  setLocalItem(STORAGE_KEYS.USERS_REGISTRY, registry);
+
+  const profileKey = getUserStorageKey(userId, 'profile');
+  const profile = getLocalItem(profileKey, null);
+  if (profile) {
+    profile.status = nextStatus;
+    setLocalItem(profileKey, profile);
+  }
+
+  return { success: true, id: userId, status: nextStatus };
+}
+
+export async function adminDeleteUser(userId) {
+  try {
+    const res = await fetch(`/api/user/admin/${encodeURIComponent(userId)}`, {
+      method: 'DELETE'
+    });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    console.warn('API adminDeleteUser unreachable, deleting locally:', err.message);
+  }
+
+  const registry = getLocalItem(STORAGE_KEYS.USERS_REGISTRY, {});
+  for (const key of Object.keys(registry)) {
+    if (registry[key].id === userId) {
+      delete registry[key];
+    }
+  }
+  setLocalItem(STORAGE_KEYS.USERS_REGISTRY, registry);
+  localStorage.removeItem(getUserStorageKey(userId, 'profile'));
+  localStorage.removeItem(getUserStorageKey(userId, 'attempts'));
+  localStorage.removeItem(getUserStorageKey(userId, 'activity'));
+
+  return { success: true, deletedId: userId };
+}

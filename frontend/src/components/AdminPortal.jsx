@@ -2,15 +2,21 @@ import React, { useState, useEffect } from 'react';
 import { 
   Check, Download, Edit3, FileUp, Filter, HelpCircle, 
   Plus, Search, ShieldCheck, Trash2, UploadCloud, X, 
-  BookOpen, Clock, Tag, AlertCircle, RefreshCw, Layers
+  BookOpen, Clock, Tag, AlertCircle, RefreshCw, Layers,
+  ChevronDown, ChevronRight, Users, Ban, UserCheck, Flame,
+  ArrowLeft, ArrowRight
 } from 'lucide-react';
 import { 
   getQuestions, createQuestion, updateQuestion, deleteQuestion, 
-  bulkUploadQuestions, getTests, createTest, deleteTest, TAXONOMY 
+  bulkUploadQuestions, getTests, createTest, deleteTest, TAXONOMY,
+  adminGetUsers, adminTerminateUser, adminDeleteUser
 } from '../services/dataService';
 
 export default function AdminPortal() {
-  const [activeTab, setActiveTab] = useState('questions'); // 'questions' | 'tests'
+  const [activeTab, setActiveTab] = useState('questions'); // 'questions' | 'tests' | 'users'
+  const [selectedLevelPage, setSelectedLevelPage] = useState(null); // null | 1 | 2 | 3
+  const [users, setUsers] = useState([]);
+  const [userSearch, setUserSearch] = useState('');
   
   // Question Bank State
   const [questions, setQuestions] = useState([]);
@@ -80,6 +86,15 @@ export default function AdminPortal() {
     }
   };
 
+  const fetchUsersList = async () => {
+    try {
+      const data = await adminGetUsers();
+      setUsers(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Failed to load users:', err);
+    }
+  };
+
   useEffect(() => {
     // Fetch categories metadata
     fetch('/api/questions/meta/categories')
@@ -95,6 +110,7 @@ export default function AdminPortal() {
 
     fetchQuestionsList();
     fetchTestsList();
+    fetchUsersList();
   }, []);
 
   useEffect(() => {
@@ -236,26 +252,61 @@ export default function AdminPortal() {
     }
   };
 
+  const handleToggleUserTerminate = async (user) => {
+    const nextStatus = user.status === 'terminated' ? 'active' : 'terminated';
+    const actionLabel = nextStatus === 'terminated' ? 'terminate' : 'reactivate';
+    if (!confirm(`Are you sure you want to ${actionLabel} ${user.full_name || user.email}?`)) return;
+    try {
+      await adminTerminateUser(user.id, nextStatus);
+      setUsers((prev) =>
+        prev.map((u) => (u.id === user.id ? { ...u, status: nextStatus } : u))
+      );
+    } catch (err) {
+      alert('Failed to update user status: ' + err.message);
+    }
+  };
+
+  const handleDeleteUserAccount = async (user) => {
+    if (!confirm(`Permanently delete account and all test progress for ${user.full_name || user.email}? This cannot be undone.`)) return;
+    try {
+      await adminDeleteUser(user.id);
+      setUsers((prev) => prev.filter((u) => u.id !== user.id));
+    } catch (err) {
+      alert('Failed to delete user: ' + err.message);
+    }
+  };
+
+  const openLevelCreateModal = (level) => {
+    resetQuestionForm();
+    setQuestionForm((prev) => ({ ...prev, difficulty: level }));
+    setEditingQuestion(null);
+    setShowAddModal(true);
+  };
+
+  const easyCount = questions.filter((q) => Number(q.difficulty) === 1).length;
+  const mediumCount = questions.filter((q) => Number(q.difficulty) === 2).length;
+  const hardCount = questions.filter((q) => Number(q.difficulty) === 3).length;
+
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5 sm:space-y-6 animate-in fade-in duration-300">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5 sm:space-y-6">
       
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2">
             <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600 dark:text-blue-400 shrink-0" />
-            <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">Administration & Content Engine</h2>
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">Admin Portal &amp; Question Bank</h2>
           </div>
           <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm mt-1">
-            Curate campus questions, tag recruiting companies (TCS, Wipro, Infosys), manage mock test suites, and ingest batch questions.
+            Restricted admin workspace: manage questions, company tags, bulk CSV/JSON imports, and mock test modules.
           </p>
         </div>
 
         {/* Tab Switcher */}
-        <div className="grid grid-cols-2 w-full sm:w-auto p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+        <div className="grid grid-cols-3 w-full sm:w-auto p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
           <button
             onClick={() => setActiveTab('questions')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all text-center cursor-pointer ${
+            className={`px-3 sm:px-4 py-2 rounded-lg text-xs font-bold text-center cursor-pointer ${
               activeTab === 'questions'
                 ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -265,7 +316,7 @@ export default function AdminPortal() {
           </button>
           <button
             onClick={() => setActiveTab('tests')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all text-center cursor-pointer ${
+            className={`px-3 sm:px-4 py-2 rounded-lg text-xs font-bold text-center cursor-pointer ${
               activeTab === 'tests'
                 ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -273,213 +324,386 @@ export default function AdminPortal() {
           >
             Mock Tests ({tests.length})
           </button>
+          <button
+            onClick={() => setActiveTab('users')}
+            className={`px-3 sm:px-4 py-2 rounded-lg text-xs font-bold text-center cursor-pointer ${
+              activeTab === 'users'
+                ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            Users ({users.length})
+          </button>
+        </div>
+      </div>
+
+      {/* Admin Overview Metrics */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="card-live bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 rounded-2xl p-4 shadow-xs">
+          <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Total Questions</div>
+          <div className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">{questions.length}</div>
+          <div className="text-[11px] text-blue-600 dark:text-blue-400 font-medium mt-0.5">Active in Bank</div>
+        </div>
+        <div className="card-live bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 rounded-2xl p-4 shadow-xs">
+          <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Difficulty Mix</div>
+          <div className="text-sm font-bold text-slate-900 dark:text-white mt-2">
+            {easyCount} Easy &bull; {mediumCount} Med &bull; {hardCount} Hard
+          </div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Calibrated levels</div>
+        </div>
+        <div className="card-live bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 rounded-2xl p-4 shadow-xs">
+          <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Mock Test Suites</div>
+          <div className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">{tests.length}</div>
+          <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-0.5">Published for students</div>
+        </div>
+        <div className="card-live bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 rounded-2xl p-4 shadow-xs">
+          <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Admin Access</div>
+          <div className="text-sm font-extrabold text-blue-700 dark:text-blue-400 mt-2 flex items-center gap-1.5">
+            <ShieldCheck className="w-4 h-4" />
+            <span>admin</span>
+          </div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Session persisted</div>
         </div>
       </div>
 
       {/* TAB 1: QUESTION REPOSITORY */}
       {activeTab === 'questions' && (
-        <div className="space-y-4 sm:space-y-6">
-          
-          {/* Action Row */}
-          <div className="flex flex-col md:flex-row items-center justify-between gap-3">
-            
-            {/* Search and Filters */}
-            <div className="flex flex-1 flex-col sm:flex-row items-center gap-2 w-full">
-              <div className="relative flex-1 w-full">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                <input
-                  type="text"
-                  placeholder="Search questions by keywords, formulas, or concepts..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 shadow-xs"
-                />
-              </div>
-
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="w-full sm:w-auto px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-blue-500 shadow-xs"
-              >
-                <option value="">All Categories</option>
-                {meta.categories?.map(c => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-
-              <select
-                value={selectedDifficulty}
-                onChange={(e) => setSelectedDifficulty(e.target.value)}
-                className="w-full sm:w-auto px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-blue-500 shadow-xs"
-              >
-                <option value="">All Difficulties</option>
-                <option value="1">Easy (1)</option>
-                <option value="2">Medium (2)</option>
-                <option value="3">Hard (3)</option>
-              </select>
-            </div>
-
-            {/* Buttons */}
-            <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full md:w-auto justify-end">
-              <button
-                onClick={() => setShowBulkModal(true)}
-                className="justify-center px-4 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center space-x-1.5 shadow-xs transition-all cursor-pointer"
-              >
-                <FileUp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                <span>Bulk Import</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  resetQuestionForm();
-                  setEditingQuestion(null);
-                  setShowAddModal(true);
-                }}
-                className="justify-center px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs flex items-center space-x-1.5 transition-all cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Create Q</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Questions Table & Mobile Cards */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden transition-colors">
-            {questions.length === 0 ? (
-              <div className="py-12 text-center text-slate-400 text-xs sm:text-sm">
-                No questions found matching the selected filters.
-              </div>
-            ) : (
-              <>
-                {/* Desktop Table View */}
-                <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-left text-xs sm:text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 text-xs">
-                        <th className="py-3 px-4 font-semibold">Question Prompt</th>
-                        <th className="py-3 px-4 font-semibold">Section / Topic</th>
-                        <th className="py-3 px-4 font-semibold">Difficulty</th>
-                        <th className="py-3 px-4 font-semibold">Answer Key</th>
-                        <th className="py-3 px-4 font-semibold">Company Tags</th>
-                        <th className="py-3 px-4 font-semibold text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                      {questions.map((q) => (
-                        <tr key={q.id} className="hover:bg-blue-50/40 dark:hover:bg-slate-800/30 transition-colors">
-                          <td className="py-3.5 px-4 max-w-xs sm:max-w-md">
-                            <p className="font-semibold text-slate-800 dark:text-slate-100 line-clamp-2">{q.prompt}</p>
-                          </td>
-                          <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                            <span className="block font-bold text-slate-900 dark:text-slate-200">{q.category_name}</span>
-                            <span className="text-slate-500 dark:text-slate-400 text-xs">{q.sub_topic_name}</span>
-                          </td>
-                          <td className="py-3.5 px-4 whitespace-nowrap">
-                            <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                              q.difficulty === 1 ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' :
-                              q.difficulty === 2 ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800' :
-                              'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
-                            }`}>
-                              {q.difficulty === 1 ? 'Easy' : q.difficulty === 2 ? 'Medium' : 'Hard'}
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4 whitespace-nowrap font-mono font-extrabold text-blue-700 dark:text-blue-400">
-                            Option {q.correct_option_id}
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <div className="flex flex-wrap gap-1 max-w-[180px]">
-                              {q.companies && q.companies.length > 0 ? (
-                                q.companies.map((c, i) => (
-                                  <span key={i} className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                                    {c}
-                                  </span>
-                                ))
-                              ) : (
-                                <span className="text-[11px] text-slate-400">General</span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1">
-                            <button
-                              onClick={() => handleEditClick(q)}
-                              title="Edit Question"
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors cursor-pointer inline-flex"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteQuestion(q.id)}
-                              title="Delete Question"
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors cursor-pointer inline-flex"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+        <div className="space-y-5">
+          {selectedLevelPage === null ? (
+            <>
+              {/* Top Action Bar */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Question Bank by Difficulty Level
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Select any difficulty card below to open its full-page question repository.
+                  </p>
                 </div>
 
-                {/* Mobile Question Cards */}
-                <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-                  {questions.map((q) => (
-                    <div key={q.id} className="p-4 space-y-3">
-                      <p className="font-semibold text-slate-800 dark:text-slate-100 text-xs sm:text-sm leading-relaxed">
-                        {q.prompt}
-                      </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setShowBulkModal(true)}
+                    className="px-4 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center space-x-1.5 shadow-xs cursor-pointer"
+                  >
+                    <FileUp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <span>Bulk Import</span>
+                  </button>
 
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className="font-bold text-slate-900 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
-                          {q.category_name}
-                        </span>
-                        <span className="text-slate-500 dark:text-slate-400">
-                          {q.sub_topic_name}
-                        </span>
-                        <span className={`px-2 py-0.5 rounded font-bold ${
-                          q.difficulty === 1 ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' :
-                          q.difficulty === 2 ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800' :
-                          'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
-                        }`}>
-                          {q.difficulty === 1 ? 'Easy' : q.difficulty === 2 ? 'Med' : 'Hard'}
-                        </span>
-                        <span className="font-mono font-extrabold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-900">
-                          Ans: {q.correct_option_id}
-                        </span>
+                  <button
+                    onClick={() => {
+                      resetQuestionForm();
+                      setEditingQuestion(null);
+                      setShowAddModal(true);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs flex items-center space-x-1.5 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Create Q</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 3 Side-by-Side Column Cards: Easy | Medium | Hard */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                {[
+                  {
+                    level: 1,
+                    label: 'Easy',
+                    subtitle: 'Level 1 • Foundational',
+                    desc: 'Core speed & accuracy questions ideal for warm-ups and screening rounds.',
+                    badgeClass: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+                    accentBar: 'bg-emerald-500',
+                    borderHover: 'hover:border-emerald-400 dark:hover:border-emerald-600',
+                    btnClass: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+                  },
+                  {
+                    level: 2,
+                    label: 'Medium',
+                    subtitle: 'Level 2 • Campus Standard',
+                    desc: 'Multi-concept problems calibrated to TCS, Infosys, Wipro & Accenture drives.',
+                    badgeClass: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+                    accentBar: 'bg-amber-500',
+                    borderHover: 'hover:border-amber-400 dark:hover:border-amber-600',
+                    btnClass: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+                  },
+                  {
+                    level: 3,
+                    label: 'Hard',
+                    subtitle: 'Level 3 • Product Tier',
+                    desc: 'Advanced multi-step analytical & probability questions for top-tier roles.',
+                    badgeClass: 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+                    accentBar: 'bg-rose-500',
+                    borderHover: 'hover:border-rose-400 dark:hover:border-rose-600',
+                    btnClass: 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+                  },
+                ].map((card) => {
+                  const levelQuestions = questions.filter((q) => Number(q.difficulty) === card.level);
+                  const quantCount = levelQuestions.filter((q) => (q.category_name || '').includes('Quant')).length;
+                  const logicCount = levelQuestions.filter((q) => (q.category_name || '').includes('Logic')).length;
+                  const verbalCount = levelQuestions.filter((q) => (q.category_name || '').includes('Verbal')).length;
+
+                  return (
+                    <div
+                      key={card.level}
+                      onClick={() => setSelectedLevelPage(card.level)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedLevelPage(card.level);
+                        }
+                      }}
+                      className={`card-live bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 ${card.borderHover} rounded-2xl shadow-xs overflow-hidden flex flex-col justify-between cursor-pointer group`}
+                    >
+                      <div>
+                        <div className={`h-1.5 w-full ${card.accentBar}`} />
+                        <div className="p-5 sm:p-6 space-y-4">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`px-3 py-1 rounded-full text-xs font-bold border ${card.badgeClass}`}>
+                              {card.label}
+                            </span>
+                            <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+                              {card.subtitle}
+                            </span>
+                          </div>
+
+                          <div>
+                            <div className="text-3xl font-black text-slate-900 dark:text-white">
+                              {levelQuestions.length}
+                              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 ml-1.5">
+                                {levelQuestions.length === 1 ? 'Question' : 'Questions'}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
+                              {card.desc}
+                            </p>
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-center">
+                            <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-2">
+                              <div className="text-[10px] text-slate-400 font-semibold">Quant</div>
+                              <div className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-0.5">{quantCount}</div>
+                            </div>
+                            <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-2">
+                              <div className="text-[10px] text-slate-400 font-semibold">Logical</div>
+                              <div className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-0.5">{logicCount}</div>
+                            </div>
+                            <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-2">
+                              <div className="text-[10px] text-slate-400 font-semibold">Verbal</div>
+                              <div className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-0.5">{verbalCount}</div>
+                            </div>
+                          </div>
+                        </div>
                       </div>
 
-                      {q.companies && q.companies.length > 0 && (
-                        <div className="flex flex-wrap gap-1">
-                          {q.companies.map((c, i) => (
-                            <span key={i} className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                              {c}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      <div className="flex items-center justify-end gap-2 pt-1">
-                        <button
-                          onClick={() => handleEditClick(q)}
-                          className="px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900 text-xs font-bold flex items-center space-x-1 cursor-pointer"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          onClick={() => handleDeleteQuestion(q.id)}
-                          className="px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900 text-xs font-bold flex items-center space-x-1 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Delete</span>
-                        </button>
+                      <div className="px-5 sm:px-6 py-3.5 bg-slate-50/70 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                        <span className="text-xs font-bold text-blue-600 dark:text-blue-400 group-hover:underline">
+                          Open {card.label} Questions
+                        </span>
+                        <ArrowRight className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                       </div>
                     </div>
-                  ))}
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            /* FULL-PAGE VIEW FOR SELECTED DIFFICULTY LEVEL */
+            (() => {
+              const levelMeta =
+                selectedLevelPage === 1
+                  ? { label: 'Easy', badgeClass: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' }
+                  : selectedLevelPage === 2
+                  ? { label: 'Medium', badgeClass: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800' }
+                  : { label: 'Hard', badgeClass: 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800' };
+
+              const levelQuestions = questions.filter(
+                (q) => Number(q.difficulty) === selectedLevelPage
+              );
+
+              return (
+                <div className="space-y-4 sm:space-y-5">
+                  {/* Full-page Header with Back Button */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedLevelPage(null)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>All Levels</span>
+                      </button>
+
+                      <span className={`px-3 py-1 rounded-full text-xs font-bold border ${levelMeta.badgeClass}`}>
+                        {levelMeta.label} Level
+                      </span>
+
+                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        {levelQuestions.length} {levelQuestions.length === 1 ? 'Question' : 'Questions'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowBulkModal(true)}
+                        className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <FileUp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                        <span>Bulk Import</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openLevelCreateModal(selectedLevelPage)}
+                        className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>Add {levelMeta.label} Q</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Search & Category Filter for this level */}
+                  <div className="flex flex-col sm:flex-row items-center gap-2">
+                    <div className="relative flex-1 w-full">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                      <input
+                        type="text"
+                        placeholder={`Search ${levelMeta.label.toLowerCase()} questions...`}
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 shadow-xs"
+                      />
+                    </div>
+                    <select
+                      value={selectedCategory}
+                      onChange={(e) => setSelectedCategory(e.target.value)}
+                      className="w-full sm:w-auto px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-blue-500 shadow-xs"
+                    >
+                      <option value="">All Categories</option>
+                      {meta.categories?.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Full Question Table */}
+                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
+                    {levelQuestions.length === 0 ? (
+                      <div className="py-14 text-center space-y-2">
+                        <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                          No {levelMeta.label.toLowerCase()} questions found
+                        </p>
+                        <p className="text-xs text-slate-400">
+                          Add a new {levelMeta.label.toLowerCase()} question or adjust your filters.
+                        </p>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="hidden md:block overflow-x-auto">
+                          <table className="w-full text-left text-xs sm:text-sm">
+                            <thead>
+                              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 text-xs">
+                                <th className="py-3 px-4 font-semibold">Question Prompt</th>
+                                <th className="py-3 px-4 font-semibold">Section / Topic</th>
+                                <th className="py-3 px-4 font-semibold">Answer Key</th>
+                                <th className="py-3 px-4 font-semibold">Company Tags</th>
+                                <th className="py-3 px-4 font-semibold text-right">Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                              {levelQuestions.map((q) => (
+                                <tr key={q.id} className="hover:bg-blue-50/40 dark:hover:bg-slate-800/30">
+                                  <td className="py-3.5 px-4 max-w-xs sm:max-w-md">
+                                    <p className="font-semibold text-slate-800 dark:text-slate-100 line-clamp-2">{q.prompt}</p>
+                                  </td>
+                                  <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                                    <span className="block font-bold text-slate-900 dark:text-slate-200">{q.category_name}</span>
+                                    <span className="text-slate-500 dark:text-slate-400 text-xs">{q.sub_topic_name}</span>
+                                  </td>
+                                  <td className="py-3.5 px-4 whitespace-nowrap font-mono font-extrabold text-blue-700 dark:text-blue-400">
+                                    Option {q.correct_option_id}
+                                  </td>
+                                  <td className="py-3.5 px-4">
+                                    <div className="flex flex-wrap gap-1 max-w-[180px]">
+                                      {q.companies && q.companies.length > 0 ? (
+                                        q.companies.map((c, i) => (
+                                          <span key={i} className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                                            {c}
+                                          </span>
+                                        ))
+                                      ) : (
+                                        <span className="text-[11px] text-slate-400">General</span>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1">
+                                    <button
+                                      onClick={() => handleEditClick(q)}
+                                      title="Edit Question"
+                                      className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer inline-flex"
+                                    >
+                                      <Edit3 className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      onClick={() => handleDeleteQuestion(q.id)}
+                                      title="Delete Question"
+                                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 cursor-pointer inline-flex"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+                          {levelQuestions.map((q) => (
+                            <div key={q.id} className="p-4 space-y-2.5">
+                              <p className="font-semibold text-slate-800 dark:text-slate-100 text-xs sm:text-sm leading-relaxed">
+                                {q.prompt}
+                              </p>
+                              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                <span className="font-bold text-slate-900 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
+                                  {q.category_name}
+                                </span>
+                                <span className="text-slate-500 dark:text-slate-400">{q.sub_topic_name}</span>
+                                <span className="font-mono font-extrabold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-900">
+                                  Ans: {q.correct_option_id}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-end gap-2 pt-1">
+                                <button
+                                  onClick={() => handleEditClick(q)}
+                                  className="px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900 text-xs font-bold flex items-center space-x-1 cursor-pointer"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                  <span>Edit</span>
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteQuestion(q.id)}
+                                  className="px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900 text-xs font-bold flex items-center space-x-1 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Delete</span>
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
-              </>
-            )}
-          </div>
+              );
+            })()
+          )}
         </div>
       )}
 
@@ -545,6 +769,193 @@ export default function AdminPortal() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: USER MANAGEMENT */}
+      {activeTab === 'users' && (
+        <div className="space-y-4 sm:space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <span>Registered Students &amp; Progress</span>
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Inspect student test progress, terminate/reactivate access, or permanently delete accounts.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="relative w-full sm:w-64">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  placeholder="Search by name, email, SRN..."
+                  className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={fetchUsersList}
+                title="Refresh users"
+                className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
+            {(() => {
+              const filteredUsers = users.filter((u) => {
+                if (!userSearch.trim()) return true;
+                const q = userSearch.trim().toLowerCase();
+                return (
+                  (u.full_name || '').toLowerCase().includes(q) ||
+                  (u.email || '').toLowerCase().includes(q) ||
+                  (u.srn || '').toLowerCase().includes(q)
+                );
+              });
+
+              if (filteredUsers.length === 0) {
+                return (
+                  <div className="py-12 text-center text-slate-400 text-xs sm:text-sm">
+                    No student accounts found.
+                  </div>
+                );
+              }
+
+              return (
+                <>
+                  {/* Desktop Table */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left text-xs sm:text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 text-xs">
+                          <th className="py-3 px-4 font-semibold">Student</th>
+                          <th className="py-3 px-4 font-semibold">Tests</th>
+                          <th className="py-3 px-4 font-semibold">Accuracy</th>
+                          <th className="py-3 px-4 font-semibold">Avg Score</th>
+                          <th className="py-3 px-4 font-semibold">Streak</th>
+                          <th className="py-3 px-4 font-semibold">Status</th>
+                          <th className="py-3 px-4 font-semibold text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                        {filteredUsers.map((u) => {
+                          const isTerminated = u.status === 'terminated';
+                          return (
+                            <tr key={u.id} className="hover:bg-blue-50/30 dark:hover:bg-slate-800/30">
+                              <td className="py-3.5 px-4">
+                                <div className="font-bold text-slate-900 dark:text-white">{u.full_name || 'Student'}</div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  {u.email}{u.srn ? ` • SRN: ${u.srn}` : ''}
+                                </div>
+                              </td>
+                              <td className="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-200">
+                                {u.total_tests || 0}
+                              </td>
+                              <td className="py-3.5 px-4 font-bold text-emerald-600 dark:text-emerald-400">
+                                {u.average_accuracy || 0}%
+                              </td>
+                              <td className="py-3.5 px-4 font-bold text-blue-700 dark:text-blue-400">
+                                {u.average_score || 0} pts
+                              </td>
+                              <td className="py-3.5 px-4">
+                                <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400">
+                                  <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                                  {u.current_streak || 0}d
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-4">
+                                <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
+                                  isTerminated
+                                    ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                                    : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                }`}>
+                                  {isTerminated ? 'Terminated' : 'Active'}
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleUserTerminate(u)}
+                                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold border inline-flex items-center gap-1 cursor-pointer ${
+                                    isTerminated
+                                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100'
+                                      : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 hover:bg-amber-100'
+                                  }`}
+                                >
+                                  {isTerminated ? <UserCheck className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
+                                  <span>{isTerminated ? 'Reactivate' : 'Terminate'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteUserAccount(u)}
+                                  className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-100 inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Delete</span>
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Mobile User Cards */}
+                  <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredUsers.map((u) => {
+                      const isTerminated = u.status === 'terminated';
+                      return (
+                        <div key={u.id} className="p-4 space-y-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="font-bold text-slate-900 dark:text-white text-sm">{u.full_name || 'Student'}</div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">{u.email}</div>
+                            </div>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              isTerminated
+                                ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                                : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                            }`}>
+                              {isTerminated ? 'Terminated' : 'Active'}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 text-xs bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-xl">
+                            <div><span className="text-[10px] text-slate-400 block">Tests</span><span className="font-bold">{u.total_tests || 0}</span></div>
+                            <div><span className="text-[10px] text-slate-400 block">Accuracy</span><span className="font-bold text-emerald-600">{u.average_accuracy || 0}%</span></div>
+                            <div><span className="text-[10px] text-slate-400 block">Streak</span><span className="font-bold text-amber-600">{u.current_streak || 0}d</span></div>
+                          </div>
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleUserTerminate(u)}
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 cursor-pointer"
+                            >
+                              {isTerminated ? 'Reactivate' : 'Terminate'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteUserAccount(u)}
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

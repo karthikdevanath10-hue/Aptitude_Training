@@ -157,6 +157,7 @@ function migrateSchema() {
     if (!userCols.includes('streak_freezes')) db.exec("ALTER TABLE users ADD COLUMN streak_freezes INTEGER DEFAULT 1");
     if (!userCols.includes('srn')) db.exec("ALTER TABLE users ADD COLUMN srn TEXT DEFAULT ''");
     if (!userCols.includes('password')) db.exec("ALTER TABLE users ADD COLUMN password TEXT DEFAULT ''");
+    if (!userCols.includes('status')) db.exec("ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'active'");
   } catch (e) {
     console.warn('Schema migration notice:', e.message);
   }

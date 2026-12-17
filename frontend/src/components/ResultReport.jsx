@@ -147,7 +147,7 @@ export default function ResultReport({ resultData, onBackToDashboard, onRetake }
             return (
               <div 
                 key={idx}
-                className={`bg-white dark:bg-slate-900 border rounded-2xl p-6 shadow-xs space-y-4 transition-colors ${
+                className={`card-live bg-white dark:bg-slate-900 border rounded-2xl p-6 shadow-xs space-y-4 ${
                   isAnswered && !isCorrect 
                     ? 'border-rose-300 dark:border-rose-900' 
                     : isCorrect 

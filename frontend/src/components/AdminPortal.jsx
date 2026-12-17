@@ -4,19 +4,50 @@ import {
   Plus, Search, ShieldCheck, Trash2, UploadCloud, X, 
   BookOpen, Clock, Tag, AlertCircle, RefreshCw, Layers,
   ChevronDown, ChevronRight, Users, Ban, UserCheck, Flame,
-  ArrowLeft, ArrowRight
+  ArrowLeft, ArrowRight, PenLine, Sparkles, Wand2
 } from 'lucide-react';
 import { 
   getQuestions, createQuestion, updateQuestion, deleteQuestion, 
   bulkUploadQuestions, getTests, createTest, deleteTest, TAXONOMY,
   adminGetUsers, adminTerminateUser, adminDeleteUser
 } from '../services/dataService';
+import { generateQuestionsWithAI, generateMockTestWithAI } from '../utils/aiQuestionGenerator';
 
 export default function AdminPortal() {
   const [activeTab, setActiveTab] = useState('questions'); // 'questions' | 'tests' | 'users'
   const [selectedLevelPage, setSelectedLevelPage] = useState(null); // null | 1 | 2 | 3
   const [users, setUsers] = useState([]);
   const [userSearch, setUserSearch] = useState('');
+  const [showCreateChooser, setShowCreateChooser] = useState(false);
+  const [chooserLevel, setChooserLevel] = useState(1);
+  const [showAiModal, setShowAiModal] = useState(false);
+  const [aiConfig, setAiConfig] = useState({
+    sub_topic_id: '1',
+    difficulty: 1,
+    count: 3,
+    focusHint: '',
+    apiKey: '',
+  });
+  const [aiDrafts, setAiDrafts] = useState([]);
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [aiSaving, setAiSaving] = useState(false);
+  const [aiError, setAiError] = useState('');
+
+  const [showTestChooser, setShowTestChooser] = useState(false);
+  const [showAiTestModal, setShowAiTestModal] = useState(false);
+  const [aiTestConfig, setAiTestConfig] = useState({
+    category_id: '',
+    difficulty: '2',
+    company: 'TCS NQT',
+    questionCount: 10,
+    durationMinutes: 15,
+    focusHint: '',
+    apiKey: '',
+  });
+  const [aiTestDraft, setAiTestDraft] = useState(null);
+  const [aiTestGenerating, setAiTestGenerating] = useState(false);
+  const [aiTestSaving, setAiTestSaving] = useState(false);
+  const [aiTestError, setAiTestError] = useState('');
   
   // Question Bank State
   const [questions, setQuestions] = useState([]);
@@ -276,11 +307,163 @@ export default function AdminPortal() {
     }
   };
 
-  const openLevelCreateModal = (level) => {
+  const openCreateChooser = (level = 1) => {
+    setChooserLevel(level);
+    setShowCreateChooser(true);
+  };
+
+  const handleChooseManual = () => {
+    setShowCreateChooser(false);
     resetQuestionForm();
-    setQuestionForm((prev) => ({ ...prev, difficulty: level }));
+    setQuestionForm((prev) => ({ ...prev, difficulty: chooserLevel }));
     setEditingQuestion(null);
     setShowAddModal(true);
+  };
+
+  const handleChooseAI = () => {
+    setShowCreateChooser(false);
+    setAiConfig((prev) => ({ ...prev, difficulty: chooserLevel }));
+    setAiDrafts([]);
+    setAiError('');
+    setShowAiModal(true);
+  };
+
+  const handleGenerateAI = async (e) => {
+    e.preventDefault();
+    setAiGenerating(true);
+    setAiError('');
+    try {
+      const subObj = (meta.subTopics || []).find(
+        (s) => String(s.id) === String(aiConfig.sub_topic_id)
+      );
+      const generated = await generateQuestionsWithAI({
+        subTopicId: parseInt(aiConfig.sub_topic_id, 10) || 1,
+        subTopicName: subObj?.name || 'Time & Work',
+        difficulty: parseInt(aiConfig.difficulty, 10) || 1,
+        count: aiConfig.count,
+        focusHint: aiConfig.focusHint,
+        apiKey: aiConfig.apiKey,
+      });
+      setAiDrafts(generated);
+    } catch (err) {
+      setAiError(err.message || 'Failed to generate questions.');
+    } finally {
+      setAiGenerating(false);
+    }
+  };
+
+  const handleSaveAllAiDrafts = async () => {
+    if (aiDrafts.length === 0) return;
+    setAiSaving(true);
+    setAiError('');
+    try {
+      for (const draft of aiDrafts) {
+        await createQuestion({
+          sub_topic_id: draft.sub_topic_id,
+          prompt: draft.prompt,
+          difficulty: draft.difficulty,
+          options: draft.options,
+          correct_option_id: draft.correct_option_id,
+          explanation: draft.explanation,
+          company_ids: [],
+        });
+      }
+      setShowAiModal(false);
+      setAiDrafts([]);
+      fetchQuestionsList();
+      alert(`${aiDrafts.length} AI-generated question(s) saved to the Question Bank!`);
+    } catch (err) {
+      setAiError('Failed to save generated questions: ' + err.message);
+    } finally {
+      setAiSaving(false);
+    }
+  };
+
+  const handleEditAiDraftManually = (draft) => {
+    setShowAiModal(false);
+    setEditingQuestion(null);
+    const opts = draft.options || [];
+    setQuestionForm({
+      sub_topic_id: String(draft.sub_topic_id || '1'),
+      prompt: draft.prompt || '',
+      difficulty: draft.difficulty || 1,
+      optionA: opts.find((o) => o.id === 'A')?.text || '',
+      optionB: opts.find((o) => o.id === 'B')?.text || '',
+      optionC: opts.find((o) => o.id === 'C')?.text || '',
+      optionD: opts.find((o) => o.id === 'D')?.text || '',
+      correct_option_id: draft.correct_option_id || 'A',
+      explanation: draft.explanation || '',
+      company_ids: [],
+    });
+    setShowAddModal(true);
+  };
+
+  const openLevelCreateModal = (level) => {
+    openCreateChooser(level);
+  };
+
+  const handleGenerateAiTest = async (e) => {
+    e.preventDefault();
+    setAiTestGenerating(true);
+    setAiTestError('');
+    try {
+      const catObj = (meta.categories || []).find(
+        (c) => String(c.id) === String(aiTestConfig.category_id)
+      );
+      const draft = await generateMockTestWithAI({
+        categoryId: aiTestConfig.category_id,
+        categoryName: catObj?.name || 'All Sections',
+        subTopics: meta.subTopics || [],
+        difficulty: aiTestConfig.difficulty,
+        company: aiTestConfig.company,
+        questionCount: aiTestConfig.questionCount,
+        durationMinutes: aiTestConfig.durationMinutes,
+        focusHint: aiTestConfig.focusHint,
+        apiKey: aiTestConfig.apiKey,
+      });
+      setAiTestDraft(draft);
+    } catch (err) {
+      setAiTestError(err.message || 'Failed to generate mock test.');
+    } finally {
+      setAiTestGenerating(false);
+    }
+  };
+
+  const handlePublishAiTest = async () => {
+    if (!aiTestDraft) return;
+    setAiTestSaving(true);
+    setAiTestError('');
+    try {
+      for (const q of aiTestDraft.questions || []) {
+        await createQuestion({
+          sub_topic_id: q.sub_topic_id,
+          prompt: q.prompt,
+          difficulty: q.difficulty,
+          options: q.options,
+          correct_option_id: q.correct_option_id,
+          explanation: q.explanation,
+          company_ids: [],
+        });
+      }
+      await createTest({
+        title: aiTestDraft.title,
+        description: aiTestDraft.description,
+        category_id: aiTestDraft.category_id,
+        duration_minutes: aiTestDraft.duration_minutes,
+        positive_marking: aiTestDraft.positive_marking,
+        negative_marking: aiTestDraft.negative_marking,
+        total_marks: aiTestDraft.total_marks,
+      });
+      setShowAiTestModal(false);
+      setAiTestDraft(null);
+      fetchQuestionsList();
+      fetchTestsList();
+      alert('AI Mock Test and questions published successfully!');
+    } catch (err) {
+      setAiTestError('Failed to publish AI mock test: ' + err.message);
+    } finally {
+      setAiTestSaving(false);
+    }
   };
 
   const easyCount = questions.filter((q) => Number(q.difficulty) === 1).length;
@@ -392,11 +575,7 @@ export default function AdminPortal() {
                   </button>
 
                   <button
-                    onClick={() => {
-                      resetQuestionForm();
-                      setEditingQuestion(null);
-                      setShowAddModal(true);
-                    }}
+                    onClick={() => openCreateChooser(1)}
                     className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs flex items-center space-x-1.5 cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
@@ -716,7 +895,7 @@ export default function AdminPortal() {
               <p className="text-xs text-slate-500 dark:text-slate-400">Configure time limits, negative marking schemes, and section distributions.</p>
             </div>
             <button
-              onClick={() => setShowCreateTestModal(true)}
+              onClick={() => setShowTestChooser(true)}
               className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs flex items-center space-x-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
@@ -1263,6 +1442,532 @@ export default function AdminPortal() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* CREATE MODE CHOOSER MODAL (Create Manually vs Create with AI) */}
+      {showCreateChooser && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="card-live bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  Create Aptitude Question
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Choose how you want to add questions to the Question Bank.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreateChooser(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <button
+                type="button"
+                onClick={handleChooseManual}
+                className="card-live text-left p-5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 bg-slate-50/70 dark:bg-slate-800/50 space-y-3 cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                  <PenLine className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-sm font-bold text-slate-900 dark:text-white">
+                    Create Manually
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                    Write your own prompt, 4 MCQ options, answer key, and step-by-step explanation.
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleChooseAI}
+                className="card-live text-left p-5 rounded-2xl border border-indigo-200 dark:border-indigo-800 hover:border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40 space-y-3 cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-sm font-bold text-slate-900 dark:text-white">
+                    Create with AI
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                    Instantly generate calibrated MCQ questions with solutions by topic and difficulty.
+                  </p>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CREATE WITH AI MODAL */}
+      {showAiModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl space-y-5 my-auto max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+                  <Wand2 className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+                    AI Question Generator
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Generate aptitude questions with options and explanations, then review before saving.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAiModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {aiError && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{aiError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleGenerateAI} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Topic / Subtopic
+                  </label>
+                  <select
+                    value={aiConfig.sub_topic_id}
+                    onChange={(e) => setAiConfig({ ...aiConfig, sub_topic_id: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  >
+                    {meta.subTopics?.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Difficulty Level
+                  </label>
+                  <select
+                    value={aiConfig.difficulty}
+                    onChange={(e) => setAiConfig({ ...aiConfig, difficulty: Number(e.target.value) })}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  >
+                    <option value={1}>Easy (Level 1)</option>
+                    <option value={2}>Medium (Level 2)</option>
+                    <option value={3}>Hard (Level 3)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Questions Count
+                  </label>
+                  <select
+                    value={aiConfig.count}
+                    onChange={(e) => setAiConfig({ ...aiConfig, count: Number(e.target.value) })}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  >
+                    <option value={1}>1 Question</option>
+                    <option value={3}>3 Questions</option>
+                    <option value={5}>5 Questions</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Focus / Company Style (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={aiConfig.focusHint}
+                    onChange={(e) => setAiConfig({ ...aiConfig, focusHint: e.target.value })}
+                    placeholder="e.g. TCS NQT, Amazon, Pipes & Cisterns"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Gemini API Key (Optional — leave blank for built-in AI)
+                  </label>
+                  <input
+                    type="password"
+                    value={aiConfig.apiKey}
+                    onChange={(e) => setAiConfig({ ...aiConfig, apiKey: e.target.value })}
+                    placeholder="AIza... (optional)"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="submit"
+                  disabled={aiGenerating}
+                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>{aiGenerating ? 'Generating...' : 'Generate Questions'}</span>
+                </button>
+              </div>
+            </form>
+
+            {/* Generated Preview List */}
+            {aiDrafts.length > 0 && (
+              <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                    Generated Preview ({aiDrafts.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSaveAllAiDrafts}
+                    disabled={aiSaving}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>{aiSaving ? 'Saving...' : 'Save All to Bank'}</span>
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {aiDrafts.map((draft, idx) => (
+                    <div
+                      key={idx}
+                      className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
+                          {idx + 1}. {draft.prompt}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => handleEditAiDraftManually(draft)}
+                          className="shrink-0 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:border-blue-400 cursor-pointer"
+                        >
+                          Edit Manually
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                        {draft.options?.map((opt) => (
+                          <div
+                            key={opt.id}
+                            className={`px-2.5 py-1.5 rounded-lg border ${
+                              opt.id === draft.correct_option_id
+                                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 font-bold'
+                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                            }`}
+                          >
+                            {opt.id}. {opt.text}
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-pre-line">
+                        <span className="font-bold text-slate-700 dark:text-slate-300">Explanation: </span>
+                        {draft.explanation}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* CREATE MOCK EXAM CHOOSER MODAL (Manual vs AI) */}
+      {showTestChooser && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="card-live bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  Create Mock Exam
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Choose whether to configure the exam manually or generate one with AI.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTestChooser(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowTestChooser(false);
+                  setShowCreateTestModal(true);
+                }}
+                className="card-live text-left p-5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 bg-slate-50/70 dark:bg-slate-800/50 space-y-3 cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                  <PenLine className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-sm font-bold text-slate-900 dark:text-white">
+                    Create Manually
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                    Set exam title, section, duration, and marking scheme yourself.
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowTestChooser(false);
+                  setAiTestDraft(null);
+                  setAiTestError('');
+                  setShowAiTestModal(true);
+                }}
+                className="card-live text-left p-5 rounded-2xl border border-indigo-200 dark:border-indigo-800 hover:border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40 space-y-3 cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-sm font-bold text-slate-900 dark:text-white">
+                    Create with AI
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                    Pick difficulty, company style, and duration—AI builds the mock &amp; questions.
+                  </p>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CREATE MOCK EXAM WITH AI MODAL */}
+      {showAiTestModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl space-y-5 my-auto max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+                  <Wand2 className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+                    AI Mock Test Builder
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Specify difficulty level, target company, and instructions to generate a complete mock exam.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAiTestModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {aiTestError && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{aiTestError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleGenerateAiTest} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Difficulty Level
+                  </label>
+                  <select
+                    value={aiTestConfig.difficulty}
+                    onChange={(e) => setAiTestConfig({ ...aiTestConfig, difficulty: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  >
+                    <option value="1">Easy (Screening)</option>
+                    <option value="2">Medium (Campus Standard)</option>
+                    <option value="3">Hard (Product Tier)</option>
+                    <option value="mixed">Mixed (Easy + Med + Hard)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Section / Category
+                  </label>
+                  <select
+                    value={aiTestConfig.category_id}
+                    onChange={(e) => setAiTestConfig({ ...aiTestConfig, category_id: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  >
+                    <option value="">All Sections (Mixed)</option>
+                    {meta.categories?.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Target Company / Pattern
+                  </label>
+                  <input
+                    type="text"
+                    value={aiTestConfig.company}
+                    onChange={(e) => setAiTestConfig({ ...aiTestConfig, company: e.target.value })}
+                    placeholder="e.g. TCS NQT, Infosys, Amazon"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Questions Count
+                  </label>
+                  <select
+                    value={aiTestConfig.questionCount}
+                    onChange={(e) => setAiTestConfig({ ...aiTestConfig, questionCount: Number(e.target.value) })}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  >
+                    <option value={5}>5 Questions</option>
+                    <option value={10}>10 Questions</option>
+                    <option value={15}>15 Questions</option>
+                    <option value={20}>20 Questions</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Duration (Minutes)
+                  </label>
+                  <input
+                    type="number"
+                    min="5"
+                    max="120"
+                    value={aiTestConfig.durationMinutes}
+                    onChange={(e) => setAiTestConfig({ ...aiTestConfig, durationMinutes: Number(e.target.value) })}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Custom Instructions for AI (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={aiTestConfig.focusHint}
+                    onChange={(e) => setAiTestConfig({ ...aiTestConfig, focusHint: e.target.value })}
+                    placeholder="e.g. Focus on Time & Work and Syllogisms"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Gemini API Key (Optional — leave blank for built-in AI)
+                  </label>
+                  <input
+                    type="password"
+                    value={aiTestConfig.apiKey}
+                    onChange={(e) => setAiTestConfig({ ...aiTestConfig, apiKey: e.target.value })}
+                    placeholder="AIza... (add later anytime)"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={aiTestGenerating}
+                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>{aiTestGenerating ? 'Building Mock Exam...' : 'Generate Mock Exam'}</span>
+                </button>
+              </div>
+            </form>
+
+            {/* Generated Mock Test Preview */}
+            {aiTestDraft && (
+              <div className="space-y-4 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <div className="p-4 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                      {aiTestDraft.title}
+                    </div>
+                    <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                      {aiTestDraft.description}
+                    </div>
+                    <div className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 mt-1">
+                      {aiTestDraft.questions?.length || 0} Questions &bull; {aiTestDraft.duration_minutes} Mins &bull; +1.0 / -0.25
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handlePublishAiTest}
+                    disabled={aiTestSaving}
+                    className="shrink-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>{aiTestSaving ? 'Publishing...' : 'Publish Mock Exam'}</span>
+                  </button>
+                </div>
+
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {aiTestDraft.questions?.map((q, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs"
+                    >
+                      <div className="font-semibold text-slate-900 dark:text-white">
+                        {idx + 1}. {q.prompt}
+                      </div>
+                      <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold mt-1">
+                        Answer: Option {q.correct_option_id}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

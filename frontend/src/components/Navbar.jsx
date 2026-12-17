@@ -1,306 +1,287 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
-  BookOpen,
-  ChevronLeft,
-  ChevronRight,
   Flame,
-  LayoutDashboard,
+  LogIn,
   LogOut,
+  Menu,
   Moon,
   ShieldCheck,
   Sparkles,
   Sun,
   User,
+  X,
 } from 'lucide-react';
 
 export default function Navbar({
   currentView,
   setCurrentView,
+  onNavigateSection,
   streak = 0,
   theme = 'light',
   onToggleTheme,
   candidateName = 'Candidate',
+  currentUser,
+  onOpenAuth,
   onLogout,
   isAdmin = false,
 }) {
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem('aptitude_sidebar_collapsed') === 'true';
-    } catch {
-      return false;
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const handleNavClick = (target, sectionId = null) => {
+    setMobileMenuOpen(false);
+    if (sectionId) {
+      onNavigateSection(sectionId);
+      return;
     }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('aptitude_sidebar_collapsed', String(collapsed));
-    } catch {
-      // ignore storage errors
+    if (!currentUser && (target === 'dashboard' || target === 'tests' || target === 'profile')) {
+      onOpenAuth();
+      return;
     }
-  }, [collapsed]);
+    setCurrentView(target);
+  };
 
-  const navItems = isAdmin
-    ? [{ id: 'admin', label: 'Admin Portal', shortLabel: 'Admin', icon: ShieldCheck }]
-    : [
-        { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard },
-        { id: 'tests', label: 'Mock Exams', shortLabel: 'Exams', icon: BookOpen },
-        { id: 'profile', label: 'Profile', shortLabel: 'Profile', icon: User },
-      ];
-
-  const initials = candidateName
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((n) => n[0].toUpperCase())
-    .join('') || 'C';
+  const linkClass = (active) =>
+    `px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+      active
+        ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40'
+        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-slate-800/60'
+    }`;
 
   return (
-    <>
-      {/* Desktop Collapsible Sidebar */}
-      <aside
-        aria-label="Primary Sidebar"
-        className={`hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-30 ${
-          collapsed ? 'w-[72px]' : 'w-64'
-        }`}
-      >
-        {/* Brand Header */}
-        <div className="h-16 px-3.5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+    <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-2xs">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        {/* Left Brand */}
+        <button
+          type="button"
+          onClick={() => handleNavClick('home')}
+          className="flex items-center gap-2.5 cursor-pointer shrink-0"
+        >
+          <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shadow-xs">
+            <Sparkles className="w-4 h-4 text-white" />
+          </div>
+          <span className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
+            Aptitude<span className="text-indigo-600 dark:text-indigo-400">X</span>
+          </span>
+        </button>
+
+        {/* Center Navigation Links (Desktop) */}
+        <nav className="hidden md:flex items-center gap-1">
           <button
             type="button"
-            onClick={() => setCurrentView(isAdmin ? 'admin' : 'dashboard')}
-            className="flex items-center gap-2.5 cursor-pointer group min-w-0 text-left"
+            onClick={() => handleNavClick('home')}
+            className={linkClass(currentView === 'home')}
           >
-            <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center shadow-xs shrink-0">
-              <Sparkles className="w-4 h-4 text-white" />
-            </div>
-            {!collapsed && (
-              <div className="min-w-0">
-                <div className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
-                  KauraHub <span className="text-blue-600 dark:text-blue-400">Aptitude</span>
-                </div>
-                <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
-                  Placement Prep Suite
-                </div>
-              </div>
-            )}
+            Home
           </button>
 
-          <button
-            type="button"
-            onClick={() => setCollapsed((prev) => !prev)}
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
-          >
-            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-          </button>
-        </div>
-
-        {/* Navigation Links */}
-        <nav className="flex-1 px-2.5 py-4 space-y-1 overflow-y-auto">
-          {!collapsed && (
-            <div className="px-2.5 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-              Workspace
-            </div>
+          {currentUser && (
+            <button
+              type="button"
+              onClick={() => handleNavClick('dashboard')}
+              className={linkClass(currentView === 'dashboard')}
+            >
+              Dashboard
+            </button>
           )}
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = currentView === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setCurrentView(item.id)}
-                title={collapsed ? item.label : undefined}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
-                  collapsed ? 'justify-center px-0' : ''
-                } ${
-                  isActive
-                    ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 border border-transparent'
-                }`}
-              >
-                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-blue-600 dark:text-blue-400' : ''}`} />
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </button>
-            );
-          })}
+
+          <button
+            type="button"
+            onClick={() => handleNavClick('tests')}
+            className={linkClass(currentView === 'tests')}
+          >
+            Mock Exams
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleNavClick('home', 'about')}
+            className={linkClass(false)}
+          >
+            About
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleNavClick('home', 'contact')}
+            className={linkClass(false)}
+          >
+            Contact
+          </button>
         </nav>
 
-        {/* Bottom Utility Section */}
-        <div className="p-2.5 border-t border-zinc-200/80 dark:border-zinc-800 space-y-2">
-          {/* Streak & Theme Row */}
-          <div className={`flex items-center gap-1.5 ${collapsed ? 'flex-col' : 'justify-between'}`}>
-            {isAdmin ? (
-              <div
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-bold ${
-                  collapsed ? 'w-full justify-center px-1.5' : 'flex-1'
-                }`}
-              >
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                {!collapsed && <span>Admin Mode</span>}
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setCurrentView('profile')}
-                title="Daily Practice Streak"
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer hover:bg-amber-100/80 dark:hover:bg-amber-500/20 transition-colors ${
-                  collapsed ? 'w-full justify-center px-1.5' : 'flex-1'
-                }`}
-              >
-                <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />
-                {!collapsed && <span>{streak}d Streak</span>}
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label="Toggle Theme"
-              title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
-              className="p-2 rounded-xl border border-zinc-200 dark:border-zinc-700/80 bg-zinc-50 dark:bg-zinc-800/80 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors cursor-pointer shrink-0"
-            >
-              {theme === 'light' ? (
-                <Moon className="w-4 h-4 text-indigo-600" />
-              ) : (
-                <Sun className="w-4 h-4 text-amber-400" />
-              )}
-            </button>
-          </div>
-
-          {/* User Profile & Logout */}
-          <div
-            className={`flex items-center gap-2 p-1.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/70 dark:border-zinc-800 ${
-              collapsed ? 'flex-col' : 'justify-between'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => setCurrentView(isAdmin ? 'admin' : 'profile')}
-              title={isAdmin ? 'Administrator Session' : 'View Profile & Account'}
-              className="flex items-center gap-2.5 min-w-0 cursor-pointer group text-left"
-            >
-              <div className="w-8 h-8 rounded-lg bg-blue-600/10 dark:bg-blue-500/20 border border-blue-200 dark:border-blue-500/30 flex items-center justify-center text-blue-700 dark:text-blue-300 font-bold text-xs shrink-0">
-                {initials}
-              </div>
-              {!collapsed && (
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-                    {candidateName}
-                  </div>
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                    {isAdmin ? 'Administrator' : 'Student Account'}
-                  </div>
-                </div>
-              )}
-            </button>
-
-            {onLogout && (
-              <button
-                type="button"
-                onClick={onLogout}
-                title="Sign Out"
-                aria-label="Sign Out"
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-zinc-200/60 dark:hover:bg-zinc-700/60 transition-colors cursor-pointer shrink-0"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        </div>
-      </aside>
-
-      {/* Mobile Slim Top Header */}
-      <header className="md:hidden sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
-        <div className="px-3.5 h-14 flex items-center justify-between">
+        {/* Right Actions */}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          {/* Theme Toggle */}
           <button
             type="button"
-            onClick={() => setCurrentView(isAdmin ? 'admin' : 'dashboard')}
-            className="flex items-center gap-2 cursor-pointer"
+            onClick={onToggleTheme}
+            aria-label="Toggle Theme"
+            title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shadow-xs">
-              <Sparkles className="w-4 h-4 text-white" />
-            </div>
-            <span className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">
-              KauraHub <span className="text-blue-600 dark:text-blue-400">Aptitude</span>
-            </span>
+            {theme === 'light' ? (
+              <Moon className="w-4 h-4 text-slate-700" />
+            ) : (
+              <Sun className="w-4 h-4 text-amber-400" />
+            )}
           </button>
 
-          <div className="flex items-center gap-2">
-            {isAdmin ? (
-              <span className="px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-[11px] font-bold">
-                Admin
-              </span>
-            ) : (
+          {currentUser ? (
+            <>
+              {/* Admin Panel Toggle (Only for Admin) */}
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCurrentView(currentView === 'admin' ? 'dashboard' : 'admin')
+                  }
+                  className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                    currentView === 'admin'
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                      : 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Admin Panel</span>
+                </button>
+              )}
+
+              {/* Streak Pill */}
               <button
                 type="button"
-                onClick={() => setCurrentView('profile')}
-                className="flex items-center gap-1 bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/20 text-amber-700 dark:text-amber-300 px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer"
+                onClick={() => handleNavClick('profile')}
+                title="Daily Practice Streak"
+                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer"
               >
                 <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
                 <span>{streak}d</span>
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label="Toggle Theme"
-              className="p-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 cursor-pointer"
-            >
-              {theme === 'light' ? (
-                <Moon className="w-4 h-4 text-indigo-600" />
-              ) : (
-                <Sun className="w-4 h-4 text-amber-400" />
-              )}
-            </button>
+              {/* User Profile Chip */}
+              <button
+                type="button"
+                onClick={() => handleNavClick('profile')}
+                className="hidden sm:inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-indigo-300 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer"
+              >
+                <User className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                <span className="max-w-[110px] truncate">{candidateName}</span>
+                {isAdmin && (
+                  <span className="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 text-[10px] font-extrabold">
+                    ADMIN
+                  </span>
+                )}
+              </button>
 
-            {onLogout && (
+              {/* Logout */}
               <button
                 type="button"
                 onClick={onLogout}
-                aria-label="Sign Out"
-                className="p-2 rounded-lg text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 hover:border-rose-200 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Logout</span>
               </button>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* Mobile Bottom Navigation */}
-      <nav
-        aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-zinc-900/95 border-t border-zinc-200/80 dark:border-zinc-800 backdrop-blur-md py-1.5 px-2 flex items-center justify-around"
-      >
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = currentView === item.id;
-          return (
+            </>
+          ) : (
             <button
-              key={item.id}
               type="button"
-              onClick={() => setCurrentView(item.id)}
-              className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all cursor-pointer min-w-[64px] ${
-                isActive
-                  ? 'text-indigo-600 dark:text-indigo-400 font-bold'
-                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white font-medium'
-              }`}
+              onClick={onOpenAuth}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-xs cursor-pointer"
             >
-              <div
-                className={`p-1.5 rounded-lg transition-colors ${
-                  isActive ? 'bg-indigo-50 dark:bg-indigo-500/15' : ''
-                }`}
-              >
-                <Icon className={`w-4 h-4 ${isActive ? 'stroke-[2.4]' : 'stroke-[1.8]'}`} />
-              </div>
-              <span className="text-[10px] mt-0.5 tracking-tight">{item.shortLabel}</span>
+              <LogIn className="w-4 h-4" />
+              <span>Login / Sign Up</span>
             </button>
-          );
-        })}
-      </nav>
-    </>
+          )}
+
+          {/* Mobile Menu Toggle */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-label="Toggle Menu"
+            className="md:hidden p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+          >
+            {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Dropdown Menu */}
+      {mobileMenuOpen && (
+        <div className="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 space-y-1.5">
+          <button
+            type="button"
+            onClick={() => handleNavClick('home')}
+            className="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            Home
+          </button>
+          {currentUser && (
+            <button
+              type="button"
+              onClick={() => handleNavClick('dashboard')}
+              className="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              Dashboard
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => handleNavClick('tests')}
+            className="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            Mock Exams
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNavClick('home', 'about')}
+            className="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            About
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNavClick('home', 'contact')}
+            className="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            Contact
+          </button>
+
+          {currentUser && (
+            <div className="pt-2 mt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setCurrentView(currentView === 'admin' ? 'dashboard' : 'admin');
+                  }}
+                  className="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Admin Panel</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => handleNavClick('profile')}
+                className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+              >
+                Profile ({streak}d)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onLogout();
+                }}
+                className="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 text-xs font-semibold cursor-pointer"
+              >
+                Logout
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </header>
   );
 }

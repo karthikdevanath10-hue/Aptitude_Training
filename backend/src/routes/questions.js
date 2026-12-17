@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { db } = require('../db');
+const { supabase } = require('../supabaseClient');
 const { v4: uuidv4 } = require('uuid');
 const multer = require('multer');
 const fs = require('fs');
@@ -9,7 +10,28 @@ const csv = require('csv-parser');
 const upload = multer({ dest: 'uploads/' });
 
 // GET all categories & subtopics
-router.get('/meta/categories', (req, res) => {
+router.get('/meta/categories', async (req, res) => {
+  if (supabase) {
+    try {
+      const [{ data: categories, error: cErr }, { data: subTopics, error: sErr }, { data: companies, error: coErr }] =
+        await Promise.all([
+          supabase.from('categories').select('*').order('name', { ascending: true }),
+          supabase.from('sub_topics').select('*').order('name', { ascending: true }),
+          supabase.from('company_tags').select('*').order('name', { ascending: true }),
+        ]);
+      if (cErr) throw cErr;
+      if (sErr) throw sErr;
+      if (coErr) throw coErr;
+
+      const formatted = (categories || []).map((cat) => ({
+        ...cat,
+        subTopics: (subTopics || []).filter((st) => st.category_id === cat.id),
+      }));
+      return res.json({ categories: formatted, companies: companies || [] });
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to load categories: ' + err.message });
+    }
+  }
   const categories = db.prepare('SELECT * FROM categories ORDER BY name ASC').all();
   const subTopics = db.prepare('SELECT * FROM sub_topics ORDER BY name ASC').all();
   const companies = db.prepare('SELECT * FROM company_tags ORDER BY name ASC').all();
@@ -23,8 +45,56 @@ router.get('/meta/categories', (req, res) => {
 });
 
 // GET questions with filters (category, subtopic, difficulty, company, search)
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   const { categoryId, subTopicId, difficulty, companyId, search } = req.query;
+
+  if (supabase) {
+    try {
+      const [{ data: qRows, error: qErr }, { data: stRows }, { data: catRows }, { data: qcRows }, { data: coRows }] =
+        await Promise.all([
+          supabase.from('questions').select('*').order('created_at', { ascending: false }),
+          supabase.from('sub_topics').select('*'),
+          supabase.from('categories').select('*'),
+          supabase.from('question_companies').select('*'),
+          supabase.from('company_tags').select('*'),
+        ]);
+      if (qErr) throw qErr;
+
+      const stMap = new Map((stRows || []).map((s) => [s.id, s]));
+      const catMap = new Map((catRows || []).map((c) => [c.id, c]));
+      const coMap = new Map((coRows || []).map((c) => [c.id, c]));
+
+      let formatted = (qRows || []).map((q) => {
+        const st = stMap.get(q.sub_topic_id) || {};
+        const cat = catMap.get(st.category_id) || {};
+        const links = (qcRows || []).filter((l) => l.question_id === q.id);
+        const company_ids = links.map((l) => l.company_id);
+        const companies = links.map((l) => coMap.get(l.company_id)?.name).filter(Boolean);
+        return {
+          ...q,
+          options: typeof q.options === 'string' ? JSON.parse(q.options) : q.options,
+          sub_topic_name: st.name || 'General',
+          category_name: cat.name || 'General',
+          category_id: cat.id || null,
+          company_ids,
+          companies,
+        };
+      });
+
+      if (categoryId) formatted = formatted.filter((q) => String(q.category_id) === String(categoryId));
+      if (subTopicId) formatted = formatted.filter((q) => String(q.sub_topic_id) === String(subTopicId));
+      if (difficulty) formatted = formatted.filter((q) => String(q.difficulty) === String(difficulty));
+      if (companyId) formatted = formatted.filter((q) => q.company_ids.includes(Number(companyId)));
+      if (search) {
+        const s = search.toLowerCase();
+        formatted = formatted.filter((q) => (q.prompt || '').toLowerCase().includes(s));
+      }
+
+      return res.json(formatted);
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to load questions: ' + err.message });
+    }
+  }
 
   let query = `
     SELECT 
@@ -108,7 +178,7 @@ router.get('/:id', (req, res) => {
 });
 
 // CREATE question (Admin)
-router.post('/', (req, res) => {
+router.post('/', async (req, res) => {
   const { sub_topic_id, prompt, difficulty, options, correct_option_id, explanation, company_ids } = req.body;
 
   if (!sub_topic_id || !prompt || !options || !correct_option_id || !explanation) {
@@ -116,6 +186,35 @@ router.post('/', (req, res) => {
   }
 
   const id = uuidv4();
+
+  if (supabase) {
+    try {
+      const parsedOptions = typeof options === 'string' ? JSON.parse(options) : options;
+      const { error } = await supabase.from('questions').insert({
+        id,
+        sub_topic_id: parseInt(sub_topic_id, 10),
+        prompt,
+        difficulty: parseInt(difficulty || 1, 10),
+        options: parsedOptions,
+        correct_option_id,
+        explanation,
+        is_active: true,
+      });
+      if (error) throw error;
+
+      if (Array.isArray(company_ids) && company_ids.length > 0) {
+        const rows = company_ids.map((compId) => ({
+          question_id: id,
+          company_id: parseInt(compId, 10),
+        }));
+        await supabase.from('question_companies').insert(rows);
+      }
+
+      return res.status(201).json({ id, message: 'Question created successfully' });
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to create question: ' + err.message });
+    }
+  }
   const insertQ = db.prepare(`
     INSERT INTO questions (id, sub_topic_id, prompt, difficulty, options, correct_option_id, explanation)
     VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -142,9 +241,40 @@ router.post('/', (req, res) => {
 });
 
 // UPDATE question (Admin)
-router.put('/:id', (req, res) => {
+router.put('/:id', async (req, res) => {
   const { id } = req.params;
   const { sub_topic_id, prompt, difficulty, options, correct_option_id, explanation, company_ids } = req.body;
+
+  if (supabase) {
+    try {
+      const parsedOptions = typeof options === 'string' ? JSON.parse(options) : options;
+      const { error } = await supabase
+        .from('questions')
+        .update({
+          sub_topic_id: parseInt(sub_topic_id, 10),
+          prompt,
+          difficulty: parseInt(difficulty || 1, 10),
+          options: parsedOptions,
+          correct_option_id,
+          explanation,
+        })
+        .eq('id', id);
+      if (error) throw error;
+
+      if (Array.isArray(company_ids)) {
+        await supabase.from('question_companies').delete().eq('question_id', id);
+        if (company_ids.length > 0) {
+          await supabase.from('question_companies').insert(
+            company_ids.map((compId) => ({ question_id: id, company_id: parseInt(compId, 10) }))
+          );
+        }
+      }
+
+      return res.json({ message: 'Question updated successfully' });
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to update question: ' + err.message });
+    }
+  }
 
   const updateQ = db.prepare(`
     UPDATE questions 
@@ -174,8 +304,17 @@ router.put('/:id', (req, res) => {
 });
 
 // DELETE question (Admin)
-router.delete('/:id', (req, res) => {
+router.delete('/:id', async (req, res) => {
   const { id } = req.params;
+  if (supabase) {
+    try {
+      const { error } = await supabase.from('questions').delete().eq('id', id);
+      if (error) throw error;
+      return res.json({ message: 'Question deleted successfully' });
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to delete question: ' + err.message });
+    }
+  }
   db.prepare('DELETE FROM questions WHERE id = ?').run(id);
   res.json({ message: 'Question deleted successfully' });
 });

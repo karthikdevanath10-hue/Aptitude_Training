@@ -1,10 +1,89 @@
 const express = require('express');
 const router = express.Router();
 const { db } = require('../db');
+const { supabase } = require('../supabaseClient');
 
 // GET dashboard metrics for the student
-router.get('/dashboard', (req, res) => {
+router.get('/dashboard', async (req, res) => {
   const userId = req.query.userId || 'demo-student-id';
+
+  if (supabase) {
+    try {
+      const [{ data: user }, { data: attempts }, { data: categories }, { data: activityRows }] =
+        await Promise.all([
+          supabase.from('users').select('*').eq('id', userId).maybeSingle(),
+          supabase
+            .from('test_attempts')
+            .select('id, test_id, score, accuracy_percentage, total_time_spent_seconds, status, submitted_at')
+            .eq('user_id', userId)
+            .in('status', ['SUBMITTED', 'EXPIRED'])
+            .order('submitted_at', { ascending: false }),
+          supabase.from('categories').select('id, name').order('id', { ascending: true }),
+          supabase.from('daily_user_activity').select('*').eq('user_id', userId),
+        ]);
+
+      const { data: tests } = await supabase.from('tests').select('id, title');
+      const testTitleMap = new Map((tests || []).map((t) => [t.id, t.title]));
+
+      const list = attempts || [];
+      const totalTests = list.length;
+      const avgScore = totalTests
+        ? parseFloat((list.reduce((s, a) => s + Number(a.score || 0), 0) / totalTests).toFixed(1))
+        : 0.0;
+      const avgAcc = totalTests
+        ? parseFloat((list.reduce((s, a) => s + Number(a.accuracy_percentage || 0), 0) / totalTests).toFixed(1))
+        : 0.0;
+      const totalTime = list.reduce((s, a) => s + Number(a.total_time_spent_seconds || 0), 0);
+
+      const today = new Date().toISOString().split('T')[0];
+      const todayAct = (activityRows || []).find((a) => a.activity_date === today) || {
+        questions_attempted: 0,
+        tests_completed: 0,
+      };
+
+      const completeCategoryBreakdown = (categories || []).map((cat) => ({
+        category_name: cat.name,
+        total_answered: 0,
+        correct_count: 0,
+        accuracy_percentage: 0.0,
+      }));
+
+      const recentAttempts = list.slice(0, 10).map((a) => ({
+        ...a,
+        test_title: testTitleMap.get(a.test_id) || 'Mock Assessment',
+      }));
+
+      return res.json({
+        user: user || {
+          id: userId,
+          full_name: 'Candidate',
+          current_streak: 0,
+          longest_streak: 0,
+          last_active_date: null,
+          target_companies: 'TCS,Infosys,Wipro,Accenture,Amazon',
+        },
+        metrics: {
+          total_tests: totalTests,
+          average_score: avgScore,
+          average_accuracy: avgAcc,
+          total_time_spent_seconds: totalTime,
+        },
+        daily_goal: {
+          target_questions: 10,
+          completed_questions: todayAct.questions_attempted || 0,
+          tests_completed_today: todayAct.tests_completed || 0,
+          streak_active_today: user?.last_active_date === today,
+        },
+        category_breakdown: completeCategoryBreakdown,
+        sub_topic_performance: [],
+        activity_grid: activityRows || [],
+        recent_attempts: recentAttempts,
+        company_readiness: [],
+      });
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to load dashboard: ' + err.message });
+    }
+  }
 
   // 1. User info & streak
   const user = db.prepare(`

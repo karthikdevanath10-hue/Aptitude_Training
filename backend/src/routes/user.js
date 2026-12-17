@@ -1,14 +1,83 @@
 const express = require('express');
 const router = express.Router();
 const { db } = require('../db');
+const { supabase } = require('../supabaseClient');
 const { v4: uuidv4 } = require('uuid');
 
+function formatSupabaseUser(u) {
+  return {
+    id: u.id,
+    email: u.email,
+    full_name: u.full_name,
+    role: u.role || 'STUDENT',
+    status: u.status || 'active',
+    current_streak: u.current_streak || 0,
+    longest_streak: u.longest_streak || 0,
+    last_active_date: u.last_active_date || null,
+    degree: u.degree || '',
+    college: u.college || '',
+    batch: u.batch || '',
+    srn: u.srn || '',
+    streak_freezes: u.streak_freezes ?? 1,
+    target_companies: u.target_companies
+      ? String(u.target_companies).split(',').filter(Boolean)
+      : []
+  };
+}
+
 // SIGNUP: Create new candidate account
-router.post('/signup', (req, res) => {
+router.post('/signup', async (req, res) => {
   const { full_name, email, password } = req.body;
 
   if (!full_name || !email) {
     return res.status(400).json({ error: 'Name and email are required.' });
+  }
+
+  const cleanEmail = email.toLowerCase().trim();
+
+  if (supabase) {
+    try {
+      const { data: existing } = await supabase
+        .from('users')
+        .select('id')
+        .ilike('email', cleanEmail)
+        .maybeSingle();
+
+      if (existing) {
+        return res.status(400).json({ error: 'An account with this email already exists. Please sign in.' });
+      }
+
+      const id = uuidv4();
+      const { data: inserted, error } = await supabase
+        .from('users')
+        .insert({
+          id,
+          email: cleanEmail,
+          full_name: full_name.trim(),
+          password: password || '',
+          role: 'STUDENT',
+          status: 'active',
+          current_streak: 0,
+          longest_streak: 0,
+          degree: '',
+          college: '',
+          batch: '',
+          srn: '',
+          target_companies: 'TCS,Infosys,Wipro,Accenture,Amazon',
+          streak_freezes: 1
+        })
+        .select('*')
+        .single();
+
+      if (error) throw error;
+      return res.status(201).json({
+        success: true,
+        message: 'Account created successfully!',
+        user: formatSupabaseUser(inserted)
+      });
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to create account: ' + err.message });
+    }
   }
 
   try {
@@ -39,11 +108,40 @@ router.post('/signup', (req, res) => {
 });
 
 // LOGIN: Authenticate candidate
-router.post('/login', (req, res) => {
+router.post('/login', async (req, res) => {
   const { email, password } = req.body;
 
   if (!email) {
     return res.status(400).json({ error: 'Email is required.' });
+  }
+
+  if (supabase) {
+    try {
+      const { data: user, error } = await supabase
+        .from('users')
+        .select('*')
+        .ilike('email', email.trim())
+        .maybeSingle();
+
+      if (error) throw error;
+      if (!user) {
+        return res.status(404).json({ error: 'No account found with this email. Please create an account.' });
+      }
+      if (user.status === 'terminated') {
+        return res.status(403).json({ error: 'This account has been terminated by an administrator.' });
+      }
+      if (user.password && password && user.password !== password) {
+        return res.status(401).json({ error: 'Invalid password. Please check your credentials or reset your password.' });
+      }
+
+      return res.json({
+        success: true,
+        message: 'Signed in successfully!',
+        user: formatSupabaseUser(user)
+      });
+    } catch (err) {
+      return res.status(500).json({ error: 'Login failed: ' + err.message });
+    }
   }
 
   try {
@@ -87,11 +185,60 @@ router.post('/login', (req, res) => {
 });
 
 // GOOGLE AUTH: Sign in or auto-provision with Google
-router.post('/google-auth', (req, res) => {
+router.post('/google-auth', async (req, res) => {
   const { name, email, googleId } = req.body;
 
   if (!email) {
     return res.status(400).json({ error: 'Google email is required.' });
+  }
+
+  if (supabase) {
+    try {
+      const cleanEmail = email.toLowerCase().trim();
+      let { data: user, error } = await supabase
+        .from('users')
+        .select('*')
+        .ilike('email', cleanEmail)
+        .maybeSingle();
+
+      if (error) throw error;
+      if (!user) {
+        const { data: inserted, error: insErr } = await supabase
+          .from('users')
+          .insert({
+            id: uuidv4(),
+            email: cleanEmail,
+            full_name: (name || 'Campus Student').trim(),
+            password: '',
+            role: 'STUDENT',
+            status: 'active',
+            current_streak: 0,
+            longest_streak: 0,
+            degree: '',
+            college: '',
+            batch: '',
+            srn: '',
+            target_companies: 'TCS,Infosys,Wipro,Accenture,Amazon',
+            streak_freezes: 1
+          })
+          .select('*')
+          .single();
+        if (insErr) throw insErr;
+        user = inserted;
+      }
+
+      if (user.status === 'terminated') {
+        return res.status(403).json({ error: 'This account has been terminated by an administrator.' });
+      }
+
+      return res.json({
+        success: true,
+        message: 'Authenticated with Google successfully!',
+        user: formatSupabaseUser(user)
+      });
+    } catch (err) {
+      return res.status(500).json({ error: 'Google authentication error: ' + err.message });
+    }
   }
 
   try {
@@ -324,7 +471,46 @@ router.post('/streak/freeze', (req, res) => {
 });
 
 // ADMIN: List all student users with progress summary
-router.get('/admin/list', (req, res) => {
+router.get('/admin/list', async (req, res) => {
+  if (supabase) {
+    try {
+      const [{ data: users, error: uErr }, { data: attempts, error: aErr }] = await Promise.all([
+        supabase.from('users').select('*').order('full_name', { ascending: true }),
+        supabase.from('test_attempts').select('user_id, accuracy_percentage, score, status')
+      ]);
+      if (uErr) throw uErr;
+      if (aErr) throw aErr;
+
+      const byUser = new Map();
+      (attempts || []).forEach((a) => {
+        if (a.status !== 'SUBMITTED') return;
+        const list = byUser.get(a.user_id) || [];
+        list.push(a);
+        byUser.set(a.user_id, list);
+      });
+
+      const enriched = (users || []).map((u) => {
+        const list = byUser.get(u.id) || [];
+        const total = list.length;
+        const avgAcc = total
+          ? Number((list.reduce((s, a) => s + Number(a.accuracy_percentage || 0), 0) / total).toFixed(1))
+          : 0;
+        const avgScore = total
+          ? Number((list.reduce((s, a) => s + Number(a.score || 0), 0) / total).toFixed(2))
+          : 0;
+        return {
+          ...formatSupabaseUser(u),
+          total_tests: total,
+          average_accuracy: avgAcc,
+          average_score: avgScore
+        };
+      });
+
+      return res.json({ users: enriched });
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to load users: ' + err.message });
+    }
+  }
   try {
     const users = db.prepare(`
       SELECT
@@ -356,9 +542,22 @@ router.get('/admin/list', (req, res) => {
 });
 
 // ADMIN: Terminate or reactivate a user account
-router.patch('/admin/:id/terminate', (req, res) => {
+router.patch('/admin/:id/terminate', async (req, res) => {
   const { id } = req.params;
   const nextStatus = req.body?.status === 'active' ? 'active' : 'terminated';
+
+  if (supabase) {
+    try {
+      const { error } = await supabase
+        .from('users')
+        .update({ status: nextStatus })
+        .eq('id', id);
+      if (error) throw error;
+      return res.json({ success: true, id, status: nextStatus });
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to update user status: ' + err.message });
+    }
+  }
 
   try {
     const existing = db.prepare('SELECT id FROM users WHERE id = ?').get(id);
@@ -374,8 +573,18 @@ router.patch('/admin/:id/terminate', (req, res) => {
 });
 
 // ADMIN: Permanently delete a user account and their attempts
-router.delete('/admin/:id', (req, res) => {
+router.delete('/admin/:id', async (req, res) => {
   const { id } = req.params;
+
+  if (supabase) {
+    try {
+      const { error } = await supabase.from('users').delete().eq('id', id);
+      if (error) throw error;
+      return res.json({ success: true, deletedId: id });
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to delete user: ' + err.message });
+    }
+  }
 
   try {
     const result = db.prepare('DELETE FROM users WHERE id = ?').run(id);

@@ -1,6 +1,9 @@
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
 const express = require('express');
 const cors = require('cors');
 const { initDatabase } = require('./db');
+const { supabase } = require('./supabaseClient');
 
 const questionsRouter = require('./routes/questions');
 const testsRouter = require('./routes/tests');
@@ -36,18 +39,18 @@ app.get('/api/health', (req, res) => {
   const { db } = require('./db');
   res.json({
     status: 'UP',
-    database: db ? 'SQLite (Active)' : 'Client Fallback / Serverless Mode',
+    database: supabase ? 'Supabase (Active)' : db ? 'SQLite (Active)' : 'Client Fallback / Serverless Mode',
     message: 'Aptitude Training Backend API is running',
     timestamp: new Date().toISOString()
   });
 });
 
-// Guard middleware for serverless environment where native SQLite binary is unavailable
+// Guard middleware for serverless environment where neither SQLite nor Supabase is configured
 app.use((req, res, next) => {
   const { db } = require('./db');
-  if (!db && req.path.startsWith('/api/')) {
+  if (!db && !supabase && req.path.startsWith('/api/')) {
     return res.status(503).json({
-      error: 'Backend SQLite database is not mounted in serverless environment.',
+      error: 'No backend database is mounted in this environment.',
       mode: 'CLIENT_STORAGE_FALLBACK'
     });
   }

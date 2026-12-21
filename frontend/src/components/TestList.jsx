@@ -12,13 +12,22 @@ import {
 import { getTests } from '../services/dataService';
 
 const COMPANY_FILTERS = ['All', 'TCS', 'Infosys', 'Wipro', 'Accenture', 'Amazon'];
+const TRACK_FILTERS = ['All Tracks', 'Placement', 'Competitive'];
 
-export default function TestList({ onStartTest }) {
+export default function TestList({ onStartTest, onOpenPractice }) {
   const [tests, setTests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedTrack, setSelectedTrack] = useState('All Tracks');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedCompany, setSelectedCompany] = useState('All');
+  const [showCustomModal, setShowCustomModal] = useState(false);
+  const [customConfig, setCustomConfig] = useState({
+    category: 'All',
+    difficulty: 'Mixed',
+    questionCount: 10,
+    durationMinutes: 15,
+  });
 
   useEffect(() => {
     getTests()
@@ -44,6 +53,12 @@ export default function TestList({ onStartTest }) {
         Array.isArray(test.companies) ? test.companies.join(' ') : ''
       }`.toLowerCase();
 
+      const isCompetitive =
+        /cat|ssc|bank|railway|gate|gre|gmat|competitive|exam|full-length/i.test(haystack);
+      const matchesTrack =
+        selectedTrack === 'All Tracks' ||
+        (selectedTrack === 'Competitive' ? isCompetitive : !isCompetitive);
+
       const matchesCompany =
         selectedCompany === 'All' ||
         haystack.includes(selectedCompany.toLowerCase());
@@ -52,9 +67,23 @@ export default function TestList({ onStartTest }) {
         !searchQuery.trim() ||
         haystack.includes(searchQuery.trim().toLowerCase());
 
-      return matchesCategory && matchesCompany && matchesSearch;
+      return matchesTrack && matchesCategory && matchesCompany && matchesSearch;
     });
-  }, [tests, selectedCategory, selectedCompany, searchQuery]);
+  }, [tests, selectedTrack, selectedCategory, selectedCompany, searchQuery]);
+
+  const handleLaunchCustomTest = (e) => {
+    e.preventDefault();
+    const match = tests.find((t) => {
+      if (customConfig.category === 'All') return true;
+      return (t.category_name || '').toLowerCase() === customConfig.category.toLowerCase();
+    });
+    setShowCustomModal(false);
+    if (match) {
+      onStartTest(match.id);
+    } else {
+      onStartTest(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -84,10 +113,10 @@ export default function TestList({ onStartTest }) {
         <div className="flex items-center gap-2 w-full md:w-auto">
           <button
             type="button"
-            onClick={() => onStartTest(null)}
+            onClick={() => setShowCustomModal(true)}
             className="shrink-0 px-4 py-2 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-xs font-semibold cursor-pointer"
           >
-            + Custom Quick Test
+            + Custom Test
           </button>
           <div className="relative flex-1 md:w-64">
           <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-2.5" />
@@ -110,6 +139,27 @@ export default function TestList({ onStartTest }) {
           )}
           </div>
         </div>
+      </div>
+
+      {/* Placement vs Competitive Track Switcher */}
+      <div className="inline-flex p-1 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shadow-xs">
+        {TRACK_FILTERS.map((track) => {
+          const active = selectedTrack === track;
+          return (
+            <button
+              key={track}
+              type="button"
+              onClick={() => setSelectedTrack(track)}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                active
+                  ? 'bg-[#0071e3] text-white shadow-xs'
+                  : 'text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-white'
+              }`}
+            >
+              {track}
+            </button>
+          );
+        })}
       </div>
 
       {/* Interactive Filter Pills */}
@@ -238,13 +288,136 @@ export default function TestList({ onStartTest }) {
             type="button"
             onClick={() => {
               setSearchQuery('');
+              setSelectedTrack('All Tracks');
               setSelectedCategory('All');
               setSelectedCompany('All');
             }}
-            className="mt-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
+            className="mt-2 px-4 py-2 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-xs font-semibold cursor-pointer"
           >
             Reset Filters
           </button>
+        </div>
+      )}
+
+      {/* Custom Test Builder Modal */}
+      {showCustomModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl max-w-md w-full p-6 shadow-xl space-y-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-bold text-[#1d1d1f] dark:text-white">
+                  Custom Test Builder
+                </h3>
+                <p className="text-xs text-[#6e6e73] dark:text-zinc-400 mt-0.5">
+                  Configure your section, difficulty, question count, and timer.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCustomModal(false)}
+                aria-label="Close custom test builder"
+                className="p-1.5 rounded-full text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleLaunchCustomTest} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#1d1d1f] dark:text-zinc-300 mb-1.5">
+                  Section / Category
+                </label>
+                <select
+                  value={customConfig.category}
+                  onChange={(e) => setCustomConfig({ ...customConfig, category: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-[#f5f5f7] dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 text-xs font-medium text-[#1d1d1f] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0071e3]/30"
+                >
+                  {categories.map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1d1d1f] dark:text-zinc-300 mb-1.5">
+                  Difficulty Level
+                </label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {['Mixed', 'Easy', 'Medium', 'Hard'].map((lvl) => (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onClick={() => setCustomConfig({ ...customConfig, difficulty: lvl })}
+                      className={`py-2 rounded-xl text-xs font-semibold cursor-pointer ${
+                        customConfig.difficulty === lvl
+                          ? 'bg-[#0071e3] text-white'
+                          : 'bg-[#f5f5f7] dark:bg-zinc-800 text-[#6e6e73] dark:text-zinc-300'
+                      }`}
+                    >
+                      {lvl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1d1d1f] dark:text-zinc-300 mb-1.5">
+                    Questions
+                  </label>
+                  <select
+                    value={customConfig.questionCount}
+                    onChange={(e) =>
+                      setCustomConfig({ ...customConfig, questionCount: Number(e.target.value) })
+                    }
+                    className="w-full px-3 py-2.5 rounded-2xl bg-[#f5f5f7] dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 text-xs font-medium text-[#1d1d1f] dark:text-white"
+                  >
+                    {[5, 10, 15, 20].map((n) => (
+                      <option key={n} value={n}>{n} Questions</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#1d1d1f] dark:text-zinc-300 mb-1.5">
+                    Duration
+                  </label>
+                  <select
+                    value={customConfig.durationMinutes}
+                    onChange={(e) =>
+                      setCustomConfig({ ...customConfig, durationMinutes: Number(e.target.value) })
+                    }
+                    className="w-full px-3 py-2.5 rounded-2xl bg-[#f5f5f7] dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 text-xs font-medium text-[#1d1d1f] dark:text-white"
+                  >
+                    {[5, 10, 15, 20, 30].map((m) => (
+                      <option key={m} value={m}>{m} Minutes</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                {onOpenPractice && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCustomModal(false);
+                      onOpenPractice();
+                    }}
+                    className="px-4 py-2.5 rounded-full bg-[#f5f5f7] dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[#1d1d1f] dark:text-white text-xs font-semibold cursor-pointer"
+                  >
+                    Practice Mode
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5 fill-white" />
+                  <span>Start Timed Mock</span>
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

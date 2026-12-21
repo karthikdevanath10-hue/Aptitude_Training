@@ -2,14 +2,19 @@ import React, { useState, useEffect } from 'react';
 import {
   Award,
   BarChart3,
+  BookOpen,
   CheckCircle2,
   ChevronRight,
   Clock,
+  Dices,
   Flame,
   RefreshCw,
+  RotateCcw,
   Sparkles,
   Target,
   TrendingUp,
+  Trophy,
+  Users,
   Zap,
 } from 'lucide-react';
 import {
@@ -96,10 +101,58 @@ export default function Dashboard({
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference - (accuracyPct / 100) * ringCircumference;
 
+  // Smart recommendation & XP / Achievements derived from real metrics
+  const totalTests = Number(metrics.total_tests || 0);
+  const totalSolved = categories.reduce((sum, c) => sum + Number(c.total_answered || 0), 0);
+  const attemptedCategories = categories.filter((c) => Number(c.total_answered || 0) > 0);
+  const weakestCategory =
+    attemptedCategories.length > 0
+      ? [...attemptedCategories].sort(
+          (a, b) => (a.accuracy_percentage || 0) - (b.accuracy_percentage || 0)
+        )[0]
+      : null;
+
+  const xpPoints = totalSolved * 10 + totalTests * 50 + currentStreak * 20;
+  const level = Math.max(1, Math.floor(xpPoints / 250) + 1);
+  const levelProgress = Math.min(100, Math.round(((xpPoints % 250) / 250) * 100));
+
+  const achievements = [
+    {
+      id: 'first_test',
+      title: 'First Step',
+      desc: 'Complete 1 assessment',
+      unlocked: totalTests >= 1,
+    },
+    {
+      id: 'streak_3',
+      title: 'Consistent',
+      desc: 'Reach a 3-day streak',
+      unlocked: longestStreak >= 3,
+    },
+    {
+      id: 'accuracy_80',
+      title: 'Sharp Shooter',
+      desc: 'Hit 80%+ accuracy',
+      unlocked: totalTests >= 1 && accuracyPct >= 80,
+    },
+    {
+      id: 'solver_50',
+      title: 'Practice Pro',
+      desc: 'Solve 50+ questions',
+      unlocked: totalSolved >= 50,
+    },
+    {
+      id: 'mock_5',
+      title: 'Mock Master',
+      desc: 'Finish 5 mock tests',
+      unlocked: totalTests >= 5,
+    },
+  ];
+
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-6">
-      {/* Hero Banner (Corporate White & Blue) */}
-      <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-sky-600 text-white border border-blue-500/30 rounded-2xl p-5 sm:p-7 shadow-sm">
+      {/* Hero Banner (Clean Apple-inspired blue gradient) */}
+      <div className="bg-gradient-to-r from-[#0071e3] via-[#0077ed] to-[#2997ff] text-white border border-[#0071e3]/20 rounded-3xl p-5 sm:p-7 shadow-sm">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -264,6 +317,177 @@ export default function Dashboard({
 
       {/* Interactive Heatmap */}
       <StreakHeatmap activityData={activityGrid} />
+
+      {/* Quick Access Modules + Smart Next-Best-Action */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
+        {/* Smart Next-Best-Action Card */}
+        <div className="card-live bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 hover:border-[#0071e3]/50 rounded-3xl p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4">
+          <div className="space-y-2.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0071e3]/10 text-[#0071e3] text-[11px] font-semibold">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Recommended Next Session</span>
+            </div>
+            {weakestCategory ? (
+              <>
+                <h3 className="text-base sm:text-lg font-bold text-[#1d1d1f] dark:text-white leading-snug">
+                  Boost {weakestCategory.category_name}
+                </h3>
+                <p className="text-xs text-[#6e6e73] dark:text-zinc-400 leading-relaxed">
+                  Your current accuracy here is{' '}
+                  <span className="font-bold text-[#1d1d1f] dark:text-white">
+                    {weakestCategory.accuracy_percentage}%
+                  </span>
+                  . Review key shortcuts and practice 10 targeted questions to raise it above 75%.
+                </p>
+              </>
+            ) : (
+              <>
+                <h3 className="text-base sm:text-lg font-bold text-[#1d1d1f] dark:text-white leading-snug">
+                  Start with Core Quantitative Concepts
+                </h3>
+                <p className="text-xs text-[#6e6e73] dark:text-zinc-400 leading-relaxed">
+                  Complete one diagnostic mock exam or guided lesson so AptitudeX can pinpoint your weakest topics.
+                </p>
+              </>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigateView && onNavigateView('practice')}
+              className="px-4 py-2 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-xs font-semibold cursor-pointer"
+            >
+              Start Targeted Practice
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateView && onNavigateView('learn')}
+              className="px-4 py-2 rounded-full bg-[#f5f5f7] dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[#1d1d1f] dark:text-white text-xs font-semibold cursor-pointer"
+            >
+              Review Formulas
+            </button>
+          </div>
+        </div>
+
+        {/* 4 Quick Access Cards */}
+        <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+          {[
+            {
+              view: 'learn',
+              title: 'Learn Hub',
+              desc: 'Notes, formulas & simulators',
+              icon: BookOpen,
+              tone: 'text-[#0071e3] bg-[#0071e3]/10',
+            },
+            {
+              view: 'practice',
+              title: 'Practice',
+              desc: '11 guided drill modes',
+              icon: Dices,
+              tone: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
+            },
+            {
+              view: 'revision',
+              title: 'Revision',
+              desc: 'Mistakes, flashcards & plan',
+              icon: RotateCcw,
+              tone: 'text-amber-600 dark:text-amber-400 bg-amber-500/10',
+            },
+            {
+              view: 'community',
+              title: 'Community',
+              desc: 'Q&A, roadmaps & rankings',
+              icon: Users,
+              tone: 'text-violet-600 dark:text-violet-400 bg-violet-500/10',
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.view}
+                type="button"
+                onClick={() => onNavigateView && onNavigateView(item.view)}
+                className="card-live text-left bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 hover:border-[#0071e3]/50 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3 cursor-pointer"
+              >
+                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center ${item.tone}`}>
+                  <Icon className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-sm font-bold text-[#1d1d1f] dark:text-white">{item.title}</div>
+                  <div className="text-[11px] text-[#6e6e73] dark:text-zinc-400 mt-0.5 leading-snug">
+                    {item.desc}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* XP Progression & Achievement Badges */}
+      <div className="card-live bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <Trophy className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-sm sm:text-base font-bold text-[#1d1d1f] dark:text-white">
+                Level {level} &bull; {xpPoints.toLocaleString()} XP
+              </h3>
+              <p className="text-[11px] text-[#6e6e73] dark:text-zinc-400">
+                Earn XP from solved questions, mock completions, and daily streaks.
+              </p>
+            </div>
+          </div>
+          <div className="w-full sm:w-52 space-y-1">
+            <div className="flex justify-between text-[10px] font-semibold text-[#6e6e73] dark:text-zinc-400">
+              <span>Next Level ({level + 1})</span>
+              <span>{levelProgress}%</span>
+            </div>
+            <div className="w-full h-2 bg-[#f5f5f7] dark:bg-zinc-800 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-[#0071e3] rounded-full transition-all duration-700"
+                style={{ width: `${levelProgress}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          {achievements.map((badge) => (
+            <div
+              key={badge.id}
+              className={`p-3 rounded-2xl border transition-colors ${
+                badge.unlocked
+                  ? 'bg-[#0071e3]/5 dark:bg-[#0071e3]/10 border-[#0071e3]/30'
+                  : 'bg-[#f5f5f7] dark:bg-zinc-800/40 border-zinc-200/70 dark:border-zinc-800 opacity-65'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1 mb-1">
+                <Award
+                  className={`w-4 h-4 ${
+                    badge.unlocked ? 'text-[#0071e3]' : 'text-zinc-400'
+                  }`}
+                />
+                <span
+                  className={`text-[9px] font-bold uppercase tracking-wide ${
+                    badge.unlocked ? 'text-[#0071e3]' : 'text-zinc-400'
+                  }`}
+                >
+                  {badge.unlocked ? 'Unlocked' : 'Locked'}
+                </span>
+              </div>
+              <div className="text-xs font-bold text-[#1d1d1f] dark:text-white truncate">
+                {badge.title}
+              </div>
+              <div className="text-[10px] text-[#6e6e73] dark:text-zinc-400 truncate">
+                {badge.desc}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
 
       {/* Target Company Readiness Index */}
       {companyReadiness.length > 0 && (

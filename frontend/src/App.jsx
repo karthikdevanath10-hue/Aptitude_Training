@@ -366,7 +366,10 @@ export default function App() {
         )}
 
         {currentView === 'tests' && (
-          <TestList onStartTest={handleStartTest} />
+          <TestList
+            onStartTest={handleStartTest}
+            onOpenPractice={() => setCurrentView('practice')}
+          />
         )}
 
         {currentView === 'active_test' && activeTestAttempt && (

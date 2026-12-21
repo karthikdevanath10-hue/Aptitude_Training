@@ -121,4 +121,39 @@ describe('AptitudeX Backend API', () => {
     expect(res.body.security).toBeDefined();
     expect(res.body.security.headers).toBe(true);
   });
+
+  test('learning state is persisted and isolated per user account', async () => {
+    const u1 = await request(app).post('/api/user/signup').send({
+      full_name: 'Gmail User One',
+      email: `user1.${Date.now()}@gmail.com`,
+      password: 'pw1',
+    });
+    const u2 = await request(app).post('/api/user/signup').send({
+      full_name: 'Gmail User Two',
+      email: `user2.${Date.now()}@gmail.com`,
+      password: 'pw2',
+    });
+    const id1 = u1.body.user.id;
+    const id2 = u2.body.user.id;
+
+    const saveRes = await request(app)
+      .put(`/api/user/${id1}/learning-state`)
+      .send({
+        state_data: {
+          lessons: { 'lesson-1': { completed: true } },
+          formulas: ['f-pct-frac'],
+        },
+      });
+    expect(saveRes.statusCode).toBe(200);
+    expect(saveRes.body.synced).toBe(true);
+
+    const get1 = await request(app).get(`/api/user/${id1}/learning-state`);
+    expect(get1.statusCode).toBe(200);
+    expect(get1.body.state_data.formulas).toContain('f-pct-frac');
+    expect(get1.body.state_data.lessons['lesson-1'].completed).toBe(true);
+
+    const get2 = await request(app).get(`/api/user/${id2}/learning-state`);
+    expect(get2.statusCode).toBe(200);
+    expect(get2.body.state_data).toEqual({});
+  });
 });

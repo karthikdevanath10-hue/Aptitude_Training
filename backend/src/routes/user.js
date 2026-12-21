@@ -621,4 +621,93 @@ router.delete('/admin/:id', async (req, res) => {
   }
 });
 
+// GET per-user learning state (lessons, notes, bookmarks, mistakes, study plan, doubts)
+router.get('/:id/learning-state', async (req, res) => {
+  const { id } = req.params;
+  if (!id || id === 'guest') {
+    return res.json({ user_id: id || 'guest', state_data: {}, updated_at: null });
+  }
+
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('user_learning_state')
+        .select('user_id, state_data, updated_at')
+        .eq('user_id', id)
+        .maybeSingle();
+
+      if (error) {
+        return res.json({ user_id: id, state_data: {}, updated_at: null, notice: error.message });
+      }
+      return res.json({
+        user_id: id,
+        state_data: data?.state_data || {},
+        updated_at: data?.updated_at || null,
+      });
+    } catch (err) {
+      return res.json({ user_id: id, state_data: {}, updated_at: null, notice: err.message });
+    }
+  }
+
+  try {
+    const row = db
+      .prepare('SELECT user_id, state_data, updated_at FROM user_learning_state WHERE user_id = ?')
+      .get(id);
+    return res.json({
+      user_id: id,
+      state_data: row?.state_data ? JSON.parse(row.state_data) : {},
+      updated_at: row?.updated_at || null,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to load learning state: ' + err.message });
+  }
+});
+
+// PUT per-user learning state (upsert full snapshot keyed by user_id)
+router.put('/:id/learning-state', async (req, res) => {
+  const { id } = req.params;
+  if (!id || id === 'guest') {
+    return res.status(400).json({ error: 'Authenticated user id is required.' });
+  }
+
+  const stateData = req.body?.state_data && typeof req.body.state_data === 'object'
+    ? req.body.state_data
+    : {};
+  const now = new Date().toISOString();
+
+  if (supabase) {
+    try {
+      const { error } = await supabase
+        .from('user_learning_state')
+        .upsert(
+          { user_id: id, state_data: stateData, updated_at: now },
+          { onConflict: 'user_id' }
+        );
+      if (error) {
+        return res.status(200).json({ success: false, synced: false, notice: error.message });
+      }
+      return res.json({ success: true, synced: true, user_id: id, updated_at: now });
+    } catch (err) {
+      return res.status(200).json({ success: false, synced: false, notice: err.message });
+    }
+  }
+
+  try {
+    const existingUser = db.prepare('SELECT id FROM users WHERE id = ?').get(id);
+    if (!existingUser) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    db.prepare(`
+      INSERT INTO user_learning_state (user_id, state_data, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET state_data = excluded.state_data, updated_at = excluded.updated_at
+    `).run(id, JSON.stringify(stateData), now);
+
+    return res.json({ success: true, synced: true, user_id: id, updated_at: now });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to save learning state: ' + err.message });
+  }
+});
+
 module.exports = router;

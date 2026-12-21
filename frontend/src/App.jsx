@@ -31,6 +31,7 @@ import {
   saveA11yPrefs,
   saveCookieConsent,
 } from './utils/platformOpsStorage';
+import { hydrateUserLearningState } from './utils/learningStorage';
 import {
   startTestSession,
   getAttemptResults,
@@ -103,6 +104,13 @@ export default function App() {
   useEffect(() => {
     setMaintenanceBanner(getMaintenanceBanner());
   }, [currentView]);
+
+  // Restore user's cloud-synced learning state whenever they log in or refresh
+  useEffect(() => {
+    if (currentUser?.id) {
+      hydrateUserLearningState(currentUser.id);
+    }
+  }, [currentUser?.id]);
 
   const VIEW_LABELS = {
     dashboard: 'Dashboard',

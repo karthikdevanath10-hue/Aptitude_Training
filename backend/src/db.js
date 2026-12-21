@@ -136,6 +136,13 @@ function initDatabase() {
       UNIQUE(user_id, activity_date)
     );
 
+    CREATE TABLE IF NOT EXISTS user_learning_state (
+      user_id TEXT PRIMARY KEY,
+      state_data TEXT NOT NULL DEFAULT '{}',
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_questions_subtopic ON questions(sub_topic_id);
     CREATE INDEX IF NOT EXISTS idx_test_attempts_user ON test_attempts(user_id);
     CREATE INDEX IF NOT EXISTS idx_daily_activity ON daily_user_activity(user_id, activity_date);

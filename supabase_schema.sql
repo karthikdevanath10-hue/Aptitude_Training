@@ -123,6 +123,13 @@ CREATE TABLE IF NOT EXISTS daily_user_activity (
     CONSTRAINT uq_user_activity_date UNIQUE (user_id, activity_date)
 );
 
+-- 12. PER-USER LEARNING STATE (Lessons, Notes, Bookmarks, Mistakes, Study Plan, Doubts)
+CREATE TABLE IF NOT EXISTS user_learning_state (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    state_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
 -- INDEXES
 CREATE INDEX IF NOT EXISTS idx_questions_subtopic ON questions(sub_topic_id);
 CREATE INDEX IF NOT EXISTS idx_test_attempts_user ON test_attempts(user_id);

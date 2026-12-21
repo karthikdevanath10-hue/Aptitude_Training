@@ -128,10 +128,11 @@ export default function App() {
     admin: 'Admin Portal',
   };
 
-  // Default to clean Light Mode (aptitude_theme_v2)
+  // Default to clean Light Mode on first visit, and strictly remember user's selection
   const [theme, setTheme] = useState(() => {
     try {
-      return localStorage.getItem('aptitude_theme_v2') || 'light';
+      const saved = localStorage.getItem('aptitude_theme_v2');
+      return saved === 'dark' ? 'dark' : 'light';
     } catch {
       return 'light';
     }

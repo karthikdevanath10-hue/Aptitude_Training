@@ -11,6 +11,18 @@
     />
     <link rel="manifest" href="/manifest.json" />
     <title>AptitudeX — KauraHub</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('aptitude_theme_v2');
+          if (saved === 'dark') {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

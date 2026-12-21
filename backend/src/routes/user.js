@@ -449,8 +449,33 @@ router.post('/reset', (req, res) => {
 });
 
 // USE STREAK FREEZE / REPAIR
-router.post('/streak/freeze', (req, res) => {
+router.post('/streak/freeze', async (req, res) => {
   const userId = req.body.userId || 'demo-student-id';
+  const today = new Date().toISOString().split('T')[0];
+
+  if (supabase) {
+    try {
+      const { data: user } = await supabase
+        .from('users')
+        .select('current_streak, streak_freezes')
+        .eq('id', userId)
+        .maybeSingle();
+      if (!user) return res.status(404).json({ error: 'User not found' });
+      if ((user.streak_freezes || 0) <= 0) {
+        return res.status(400).json({ error: 'No streak protection tokens available' });
+      }
+      await supabase
+        .from('users')
+        .update({
+          streak_freezes: (user.streak_freezes || 1) - 1,
+          last_active_date: today,
+        })
+        .eq('id', userId);
+      return res.json({ success: true, message: 'Streak protection activated successfully for today!' });
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to activate streak freeze: ' + err.message });
+    }
+  }
 
   const user = db.prepare('SELECT current_streak, streak_freezes FROM users WHERE id = ?').get(userId);
   if (!user) return res.status(404).json({ error: 'User not found' });
@@ -459,7 +484,6 @@ router.post('/streak/freeze', (req, res) => {
     return res.status(400).json({ error: 'No streak protection tokens available' });
   }
 
-  const today = new Date().toISOString().split('T')[0];
   db.prepare(`
     UPDATE users
     SET streak_freezes = streak_freezes - 1,

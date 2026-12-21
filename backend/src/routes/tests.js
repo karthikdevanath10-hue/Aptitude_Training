@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../db');
 const { supabase } = require('../supabaseClient');
+const { computeNextStreak, getTodayDateStr } = require('../streakUtils');
 const { v4: uuidv4 } = require('uuid');
 
 // 1. GET all available tests
@@ -508,19 +509,21 @@ router.post('/attempt/:attemptId/submit', async (req, res) => {
         })
         .eq('id', attemptId);
 
-      const today = new Date().toISOString().split('T')[0];
+      const today = getTodayDateStr();
       const { data: uRow } = await supabase
         .from('users')
         .select('current_streak, longest_streak, last_active_date')
         .eq('id', attempt.user_id)
         .maybeSingle();
 
+      let updatedStreakInfo = null;
       if (uRow) {
-        let nextStreak = uRow.current_streak || 0;
-        if (uRow.last_active_date !== today) {
-          nextStreak += 1;
-        }
-        const nextLongest = Math.max(nextStreak, uRow.longest_streak || 0);
+        const { nextStreak, nextLongest } = computeNextStreak(
+          uRow.current_streak,
+          uRow.longest_streak,
+          uRow.last_active_date,
+          today
+        );
         await supabase
           .from('users')
           .update({
@@ -529,6 +532,39 @@ router.post('/attempt/:attemptId/submit', async (req, res) => {
             last_active_date: today,
           })
           .eq('id', attempt.user_id);
+
+        updatedStreakInfo = {
+          current_streak: nextStreak,
+          longest_streak: nextLongest,
+          last_active_date: today,
+        };
+      }
+
+      // Upsert daily_user_activity in Supabase for heatmap & daily goal
+      const { data: existingAct } = await supabase
+        .from('daily_user_activity')
+        .select('*')
+        .eq('user_id', attempt.user_id)
+        .eq('activity_date', today)
+        .maybeSingle();
+
+      if (existingAct) {
+        await supabase
+          .from('daily_user_activity')
+          .update({
+            tests_completed: (existingAct.tests_completed || 0) + 1,
+            questions_attempted: (existingAct.questions_attempted || 0) + totalAttempted,
+            total_time_spent_seconds: (existingAct.total_time_spent_seconds || 0) + totalTimeSpent,
+          })
+          .eq('id', existingAct.id);
+      } else {
+        await supabase.from('daily_user_activity').insert({
+          user_id: attempt.user_id,
+          activity_date: today,
+          tests_completed: 1,
+          questions_attempted: totalAttempted,
+          total_time_spent_seconds: totalTimeSpent,
+        });
       }
 
       return res.json({
@@ -543,6 +579,7 @@ router.post('/attempt/:attemptId/submit', async (req, res) => {
         incorrect_count: incorrectCount,
         unattempted_count: unattemptedCount,
         total_questions: responses.length,
+        streak: updatedStreakInfo,
         breakdown: detailedBreakdown,
       });
     } catch (err) {
@@ -828,7 +865,7 @@ router.get('/attempt/:attemptId/results', async (req, res) => {
 
 // Helper function to update user streak & daily heatmap
 function updateUserStreakAndActivity(userId, questionsSolved, timeSpent) {
-  const today = new Date().toISOString().split('T')[0];
+  const today = getTodayDateStr();
 
   // 1. Daily activity table upsert
   db.prepare(`
@@ -845,32 +882,18 @@ function updateUserStreakAndActivity(userId, questionsSolved, timeSpent) {
   const user = db.prepare('SELECT current_streak, longest_streak, last_active_date FROM users WHERE id = ?').get(userId);
   if (!user) return;
 
-  let newStreak = user.current_streak;
-  const lastActive = user.last_active_date;
-
-  if (lastActive === today) {
-    if (!newStreak || newStreak <= 0) newStreak = 1;
-  } else if (lastActive) {
-    const lastDate = new Date(lastActive);
-    const currDate = new Date(today);
-    const diffDays = Math.floor((currDate.getTime() - lastDate.getTime()) / (1000 * 3600 * 24));
-
-    if (diffDays === 1) {
-      newStreak += 1;
-    } else {
-      newStreak = 1;
-    }
-  } else {
-    newStreak = 1;
-  }
-
-  const longestStreak = Math.max(newStreak, user.longest_streak || 0);
+  const { nextStreak, nextLongest } = computeNextStreak(
+    user.current_streak,
+    user.longest_streak,
+    user.last_active_date,
+    today
+  );
 
   db.prepare(`
     UPDATE users 
     SET current_streak = ?, longest_streak = ?, last_active_date = ?
     WHERE id = ?
-  `).run(newStreak, longestStreak, today, userId);
+  `).run(nextStreak, nextLongest, today, userId);
 }
 
 module.exports = router;

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../db');
 const { supabase } = require('../supabaseClient');
+const { getEffectiveStreak, getTodayDateStr } = require('../streakUtils');
 
 // GET dashboard metrics for the student
 router.get('/dashboard', async (req, res) => {
@@ -35,11 +36,14 @@ router.get('/dashboard', async (req, res) => {
         : 0.0;
       const totalTime = list.reduce((s, a) => s + Number(a.total_time_spent_seconds || 0), 0);
 
-      const today = new Date().toISOString().split('T')[0];
+      const today = getTodayDateStr();
       const todayAct = (activityRows || []).find((a) => a.activity_date === today) || {
         questions_attempted: 0,
         tests_completed: 0,
       };
+      const effectiveStreak = user
+        ? getEffectiveStreak(user.current_streak, user.last_active_date, today)
+        : 0;
 
       const completeCategoryBreakdown = (categories || []).map((cat) => ({
         category_name: cat.name,
@@ -54,14 +58,16 @@ router.get('/dashboard', async (req, res) => {
       }));
 
       return res.json({
-        user: user || {
-          id: userId,
-          full_name: 'Candidate',
-          current_streak: 0,
-          longest_streak: 0,
-          last_active_date: null,
-          target_companies: 'TCS,Infosys,Wipro,Accenture,Amazon',
-        },
+        user: user
+          ? { ...user, current_streak: effectiveStreak }
+          : {
+              id: userId,
+              full_name: 'Candidate',
+              current_streak: 0,
+              longest_streak: 0,
+              last_active_date: null,
+              target_companies: 'TCS,Infosys,Wipro,Accenture,Amazon',
+            },
         metrics: {
           total_tests: totalTests,
           average_score: avgScore,
@@ -217,16 +223,19 @@ router.get('/dashboard', async (req, res) => {
   `).get(userId, today) || { tests_completed: 0, questions_attempted: 0, total_time_spent_seconds: 0 };
 
   const streakActiveToday = user?.last_active_date === today;
+  const effectiveUser = user
+    ? { ...user, current_streak: getEffectiveStreak(user.current_streak, user.last_active_date, today) }
+    : {
+        id: userId,
+        full_name: 'Candidate',
+        current_streak: 0,
+        longest_streak: 0,
+        last_active_date: null,
+        target_companies: 'TCS,Infosys,Wipro,Accenture,Amazon'
+      };
 
   res.json({
-    user: user || {
-      id: userId,
-      full_name: 'Candidate',
-      current_streak: 0,
-      longest_streak: 0,
-      last_active_date: null,
-      target_companies: 'TCS,Infosys,Wipro,Accenture,Amazon'
-    },
+    user: effectiveUser,
     metrics: {
       total_tests: stats.total_tests_taken || 0,
       average_score: stats.total_tests_taken > 0 ? parseFloat(stats.average_score.toFixed(1)) : 0.0,

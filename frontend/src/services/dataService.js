@@ -374,10 +374,18 @@ export async function getDashboardData(userId) {
     : 0.0;
   const totalTime = attempts.reduce((a, c) => a + (c.total_time_spent_seconds || 0), 0);
 
-  // Today's activity
+  // Today's activity & expired-streak check
   const today = new Date().toISOString().split('T')[0];
   const todayAct = activity.find(a => a.activity_date === today) || { tests_completed: 0, questions_attempted: 0 };
   const streakActiveToday = profile.last_active_date === today && (todayAct.questions_attempted > 0 || todayAct.tests_completed > 0);
+  if (profile.current_streak > 0 && profile.last_active_date) {
+    const [ly, lm, ld] = String(profile.last_active_date).split('T')[0].split('-').map(Number);
+    const [ty, tm, td] = today.split('-').map(Number);
+    const diff = Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(ly, lm - 1, ld)) / 86400000);
+    if (diff > 1) {
+      profile.current_streak = 0;
+    }
+  }
 
   // Category breakdown dynamically computed from this candidate's responses
   const allAnsweredResponses = [];
@@ -608,6 +616,23 @@ export async function submitTestSession(attemptId, responses, userId) {
         const attempts = getLocalItem(attemptsKey, []);
         attempts.unshift(data);
         setLocalItem(attemptsKey, attempts.slice(0, 30));
+
+        if (data.streak) {
+          const currentSession = getAuthSession();
+          if (currentSession && currentSession.id === uid) {
+            setAuthSession({
+              ...currentSession,
+              current_streak: data.streak.current_streak,
+              longest_streak: data.streak.longest_streak,
+              last_active_date: data.streak.last_active_date,
+            });
+          }
+          const profileKey = getUserStorageKey(uid, 'profile');
+          const profile = getLocalItem(profileKey, null);
+          if (profile) {
+            setLocalItem(profileKey, { ...profile, ...data.streak });
+          }
+        }
         return data;
       }
     } catch (err) {
@@ -748,13 +773,15 @@ function updateStreakAndActivity(questionsSolved, timeSpent, userId) {
   if (lastActive === today) {
     if (newStreak <= 0) newStreak = 1;
   } else if (lastActive) {
-    const lastD = new Date(lastActive);
-    const currD = new Date(today);
-    const diffDays = Math.floor((currD - lastD) / (1000 * 3600 * 24));
+    const [ly, lm, ld] = String(lastActive).split('T')[0].split('-').map(Number);
+    const [ty, tm, td] = today.split('-').map(Number);
+    const diffDays = Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(ly, lm - 1, ld)) / 86400000);
     if (diffDays === 1) {
       newStreak += 1;
-    } else {
+    } else if (diffDays > 1) {
       newStreak = 1;
+    } else {
+      newStreak = Math.max(1, newStreak);
     }
   } else {
     newStreak = 1;

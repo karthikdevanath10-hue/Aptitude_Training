@@ -133,7 +133,17 @@ CREATE TABLE IF NOT EXISTS user_learning_state (
 -- INDEXES
 CREATE INDEX IF NOT EXISTS idx_questions_subtopic ON questions(sub_topic_id);
 CREATE INDEX IF NOT EXISTS idx_test_attempts_user ON test_attempts(user_id);
+CREATE INDEX IF NOT EXISTS idx_test_attempts_user_status_submitted ON test_attempts(user_id, status, submitted_at DESC);
+CREATE INDEX IF NOT EXISTS idx_test_questions_order ON test_questions(test_id, display_order);
+CREATE INDEX IF NOT EXISTS idx_attempt_responses_attempt ON attempt_responses(attempt_id);
 CREATE INDEX IF NOT EXISTS idx_daily_user_activity_date ON daily_user_activity(user_id, activity_date);
+
+-- ROW LEVEL SECURITY (Private tables protected from direct anon key access; backend uses service_role)
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE test_attempts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE attempt_responses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE daily_user_activity ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_learning_state ENABLE ROW LEVEL SECURITY;
 
 -- ========================================================
 -- INITIAL SEED DATA

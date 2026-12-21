@@ -304,15 +304,28 @@ function ensureInitialized() {
 ensureInitialized();
 
 // -------------------------------------------------------------
-// 1. DASHBOARD & ANALYTICS (100% Isolated Per Candidate)
+// 1. DASHBOARD & ANALYTICS (100% Isolated Per Candidate + 15s TTL Cache)
 // -------------------------------------------------------------
-export async function getDashboardData(userId) {
+const dashboardCache = new Map();
+const DASHBOARD_CACHE_TTL_MS = 15000;
+
+export function invalidateDashboardCache(userId) {
+  if (userId) dashboardCache.delete(userId);
+  else dashboardCache.clear();
+}
+
+export async function getDashboardData(userId, options = {}) {
   const uid = userId || getActiveUserId();
+  const cached = dashboardCache.get(uid);
+  if (!options.force && cached && Date.now() - cached.timestamp < DASHBOARD_CACHE_TTL_MS) {
+    return cached.data;
+  }
 
   try {
     const res = await fetch(`/api/analytics/dashboard?userId=${encodeURIComponent(uid)}`);
     if (res.ok) {
       const data = await res.json();
+      dashboardCache.set(uid, { data, timestamp: Date.now() });
       if (data.user) {
         const userProfileKey = getUserStorageKey(uid, 'profile');
         const localProfile = getLocalItem(userProfileKey, {});
@@ -598,8 +611,25 @@ export async function startTestSession(testId, userId) {
   };
 }
 
+export async function autosaveTestResponses(attemptId, responses, userId) {
+  if (!attemptId || attemptId.startsWith('attempt-') || !Array.isArray(responses) || responses.length === 0) {
+    return { success: true, saved_count: 0 };
+  }
+  const uid = userId || getActiveUserId();
+  const res = await fetch(`/api/tests/attempt/${encodeURIComponent(attemptId)}/autosave`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ responses, userId: uid }),
+  });
+  if (!res.ok) {
+    throw new Error(`Autosave returned ${res.status}`);
+  }
+  return res.json();
+}
+
 export async function submitTestSession(attemptId, responses, userId) {
   const uid = userId || getActiveUserId();
+  invalidateDashboardCache(uid);
 
   // If attemptId is a backend UUID (not starting with 'attempt-'), submit to backend
   if (!attemptId.startsWith('attempt-')) {

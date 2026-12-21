@@ -156,4 +156,46 @@ describe('AptitudeX Backend API', () => {
     expect(get2.statusCode).toBe(200);
     expect(get2.body.state_data).toEqual({});
   });
+
+  test('batch autosave persists answers and duplicate submit is idempotent', async () => {
+    const testsRes = await request(app).get('/api/tests');
+    const firstTestId = testsRes.body[0].id;
+
+    const startRes = await request(app)
+      .post(`/api/tests/${firstTestId}/start`)
+      .send({ userId: 'demo-student-id' });
+    const attemptId = startRes.body.attempt_id;
+    const firstQ = startRes.body.questions[0];
+
+    const saveRes = await request(app)
+      .put(`/api/tests/attempt/${attemptId}/autosave`)
+      .send({
+        userId: 'demo-student-id',
+        responses: [{ question_id: firstQ.id, selected_option_id: 'B', time_spent_seconds: 12 }],
+      });
+    expect(saveRes.statusCode).toBe(200);
+    expect(saveRes.body.saved_count).toBe(1);
+
+    const statusRes = await request(app).get(`/api/tests/attempt/${attemptId}/status`);
+    expect(statusRes.statusCode).toBe(200);
+    expect(statusRes.body.saved_responses.length).toBe(1);
+    expect(statusRes.body.saved_responses[0].selected_option_id).toBe('B');
+
+    const payload = {
+      responses: startRes.body.questions.map((q) => ({
+        question_id: q.id,
+        selected_option_id: 'B',
+        time_spent_seconds: 10,
+      })),
+    };
+    const [sub1, sub2] = await Promise.all([
+      request(app).post(`/api/tests/attempt/${attemptId}/submit`).send(payload),
+      request(app).post(`/api/tests/attempt/${attemptId}/submit`).send(payload),
+    ]);
+    expect(sub1.statusCode).toBe(200);
+    expect(sub2.statusCode).toBe(200);
+    expect(sub1.body.status).toBe('SUBMITTED');
+    expect(sub2.body.status).toBe('SUBMITTED');
+    expect(Boolean(sub1.body.already_submitted || sub2.body.already_submitted)).toBe(true);
+  });
 });

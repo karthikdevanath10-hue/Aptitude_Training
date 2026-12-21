@@ -3,7 +3,7 @@ import {
   AlertCircle, Bookmark, Calculator, CheckCircle2, ChevronLeft, ChevronRight, 
   Clock, Flag, HelpCircle, Maximize2, Minimize2, Moon, NotebookPen, RotateCcw, Send, Sparkles, Sun, Tag, X 
 } from 'lucide-react';
-import { submitTestSession } from '../services/dataService';
+import { autosaveTestResponses, submitTestSession } from '../services/dataService';
 
 function safeCalcEvaluate(expr) {
   const sanitized = String(expr || '').replace(/[^0-9+\-*/().\s]/g, '');
@@ -42,6 +42,70 @@ export default function TestEngine({ testId, attemptData, onTestSubmitted, onExi
   const [scratchpadText, setScratchpadText] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [tabSwitches, setTabSwitches] = useState(0);
+  const [saveState, setSaveState] = useState('saved'); // 'saved' | 'saving' | 'pending' | 'offline'
+  const pendingDirtyRef = useRef(new Set());
+  const autosaveTimerRef = useRef(null);
+  const responsesRef = useRef(responses);
+  const retryAttemptRef = useRef(0);
+
+  useEffect(() => {
+    responsesRef.current = responses;
+  }, [responses]);
+
+  const flushAutosave = async () => {
+    if (!attemptId || attemptId.startsWith('attempt-') || submitting) return;
+    const dirtyIds = Array.from(pendingDirtyRef.current);
+    if (dirtyIds.length === 0) return;
+
+    if (!navigator.onLine) {
+      setSaveState('offline');
+      return;
+    }
+
+    const batch = dirtyIds.map((qId) => ({
+      question_id: qId,
+      selected_option_id: responsesRef.current[qId]?.selected_option_id || null,
+      time_spent_seconds: responsesRef.current[qId]?.time_spent_seconds || 0,
+    }));
+
+    setSaveState('saving');
+    try {
+      await autosaveTestResponses(attemptId, batch, userId || attemptData?.user_id);
+      dirtyIds.forEach((id) => pendingDirtyRef.current.delete(id));
+      retryAttemptRef.current = 0;
+      setSaveState(pendingDirtyRef.current.size > 0 ? 'pending' : 'saved');
+    } catch {
+      retryAttemptRef.current = Math.min(retryAttemptRef.current + 1, 5);
+      setSaveState('offline');
+      const delay = Math.min(30000, 1500 * Math.pow(2, retryAttemptRef.current));
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = setTimeout(flushAutosave, delay);
+    }
+  };
+
+  const scheduleAutosave = (qId) => {
+    if (qId) pendingDirtyRef.current.add(qId);
+    setSaveState(navigator.onLine ? 'pending' : 'offline');
+    if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+    autosaveTimerRef.current = setTimeout(flushAutosave, 2000);
+  };
+
+  // Periodic 20s sync + reconnect flush + flush on tab hide
+  useEffect(() => {
+    const interval = setInterval(flushAutosave, 20000);
+    const onOnline = () => flushAutosave();
+    const onVisibility = () => {
+      if (document.hidden) flushAutosave();
+    };
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(interval);
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [attemptId]);
 
   // Restore/save scratchpad per attempt
   useEffect(() => {
@@ -215,6 +279,7 @@ export default function TestEngine({ testId, attemptData, onTestSubmitted, onExi
         return { ...prev, [currentQId]: isMarked ? 'MARKED' : 'VISITED' };
       }
     });
+    scheduleAutosave(currentQId);
   };
 
   const handleClearResponse = () => {
@@ -230,6 +295,7 @@ export default function TestEngine({ testId, attemptData, onTestSubmitted, onExi
       const isMarked = prev[currentQId] === 'MARKED' || prev[currentQId] === 'ANSWERED_MARKED';
       return { ...prev, [currentQId]: isMarked ? 'MARKED' : 'VISITED' };
     });
+    scheduleAutosave(currentQId);
   };
 
   const handleToggleMarkForReview = () => {
@@ -278,6 +344,7 @@ export default function TestEngine({ testId, attemptData, onTestSubmitted, onExi
     });
 
     try {
+      await flushAutosave();
       const targetUid = userId || attemptData?.user_id;
       const data = await submitTestSession(attemptId, payloadResponses, targetUid);
       localStorage.removeItem(storageKey);
@@ -383,6 +450,29 @@ export default function TestEngine({ testId, attemptData, onTestSubmitted, onExi
               )}
             </button>
           )}
+
+          {/* Subtle Autosave Sync Indicator */}
+          <span
+            title="Exam autosave status"
+            className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+              saveState === 'saved'
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                : saveState === 'offline'
+                ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                : 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+            }`}
+          >
+            <CheckCircle2 className="w-3 h-3" />
+            <span>
+              {saveState === 'saved'
+                ? 'Saved'
+                : saveState === 'saving'
+                ? 'Saving...'
+                : saveState === 'offline'
+                ? 'Queued (offline)'
+                : 'Unsaved'}
+            </span>
+          </span>
 
           {/* Persistent Countdown Timer */}
           <div className={`flex items-center space-x-1 sm:space-x-2 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-xl border font-mono font-bold text-xs sm:text-base transition-all ${

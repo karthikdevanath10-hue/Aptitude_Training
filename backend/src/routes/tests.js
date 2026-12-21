@@ -10,8 +10,12 @@ router.get('/', async (req, res) => {
   if (supabase) {
     try {
       const [{ data: tests, error: tErr }, { data: cats }, { data: tqRows }] = await Promise.all([
-        supabase.from('tests').select('*').eq('is_published', true).order('created_at', { ascending: false }),
-        supabase.from('categories').select('*'),
+        supabase
+          .from('tests')
+          .select('id, title, description, category_id, duration_minutes, total_marks, positive_marking, negative_marking, created_at')
+          .eq('is_published', true)
+          .order('created_at', { ascending: false }),
+        supabase.from('categories').select('id, name'),
         supabase.from('test_questions').select('test_id, question_id'),
       ]);
       if (tErr) throw tErr;
@@ -363,12 +367,50 @@ router.post('/:id/start', async (req, res) => {
   });
 });
 
-// 4. CHECK ATTEMPT STATUS & REMAINING TIME
-router.get('/attempt/:attemptId/status', (req, res) => {
+// 4. CHECK ATTEMPT STATUS, REMAINING TIME & SAVED RESPONSES (Recovery)
+router.get('/attempt/:attemptId/status', async (req, res) => {
   const { attemptId } = req.params;
+  const now = new Date();
+
+  if (supabase) {
+    try {
+      const [{ data: attempt, error: aErr }, { data: savedRows }] = await Promise.all([
+        supabase
+          .from('test_attempts')
+          .select('id, user_id, test_id, status, started_at, expires_at, score, accuracy_percentage, total_time_spent_seconds')
+          .eq('id', attemptId)
+          .maybeSingle(),
+        supabase
+          .from('attempt_responses')
+          .select('question_id, selected_option_id, time_spent_seconds')
+          .eq('attempt_id', attemptId),
+      ]);
+      if (aErr) throw aErr;
+      if (!attempt) return res.status(404).json({ error: 'Attempt not found' });
+
+      const expiresAt = new Date(attempt.expires_at);
+      const remainingSeconds = Math.max(0, Math.floor((expiresAt.getTime() - now.getTime()) / 1000));
+
+      return res.json({
+        attempt_id: attempt.id,
+        test_id: attempt.test_id,
+        status: attempt.status,
+        started_at: attempt.started_at,
+        expires_at: attempt.expires_at,
+        server_time: now.toISOString(),
+        remaining_seconds: remainingSeconds,
+        is_expired: remainingSeconds <= 0,
+        saved_responses: savedRows || [],
+      });
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to check attempt status: ' + err.message });
+    }
+  }
+
   const attempt = db.prepare(`
     SELECT 
-      ta.*, t.title, t.duration_minutes, t.positive_marking, t.negative_marking
+      ta.id, ta.test_id, ta.status, ta.started_at, ta.expires_at,
+      t.title, t.duration_minutes, t.positive_marking, t.negative_marking
     FROM test_attempts ta
     JOIN tests t ON ta.test_id = t.id
     WHERE ta.id = ?
@@ -378,7 +420,12 @@ router.get('/attempt/:attemptId/status', (req, res) => {
     return res.status(404).json({ error: 'Attempt not found' });
   }
 
-  const now = new Date();
+  const savedRows = db.prepare(`
+    SELECT question_id, selected_option_id, time_spent_seconds
+    FROM attempt_responses
+    WHERE attempt_id = ?
+  `).all(attemptId);
+
   const expiresAt = new Date(attempt.expires_at);
   const remainingSeconds = Math.max(0, Math.floor((expiresAt.getTime() - now.getTime()) / 1000));
 
@@ -391,8 +438,107 @@ router.get('/attempt/:attemptId/status', (req, res) => {
     expires_at: attempt.expires_at,
     server_time: now.toISOString(),
     remaining_seconds: remainingSeconds,
-    is_expired: remainingSeconds <= 0
+    is_expired: remainingSeconds <= 0,
+    saved_responses: savedRows,
   });
+});
+
+// 4B. BATCH AUTOSAVE: Persist pending answers without scoring or finalizing
+router.put('/attempt/:attemptId/autosave', async (req, res) => {
+  const { attemptId } = req.params;
+  const { responses = [], userId } = req.body || {};
+
+  if (!Array.isArray(responses) || responses.length === 0) {
+    return res.json({ success: true, saved_count: 0, saved_at: new Date().toISOString() });
+  }
+
+  const validItems = responses.filter((r) => r && r.question_id);
+  if (validItems.length === 0) {
+    return res.json({ success: true, saved_count: 0, saved_at: new Date().toISOString() });
+  }
+
+  if (supabase) {
+    try {
+      const { data: attempt, error: aErr } = await supabase
+        .from('test_attempts')
+        .select('id, user_id, status')
+        .eq('id', attemptId)
+        .maybeSingle();
+      if (aErr) throw aErr;
+      if (!attempt) return res.status(404).json({ error: 'Attempt not found' });
+      if (userId && attempt.user_id && attempt.user_id !== userId) {
+        return res.status(403).json({ error: 'Not authorized to modify this attempt' });
+      }
+      if (attempt.status !== 'IN_PROGRESS') {
+        return res.json({ success: true, locked: true, saved_count: 0, status: attempt.status });
+      }
+
+      const upsertRows = validItems.map((r) => ({
+        id: uuidv4(),
+        attempt_id: attemptId,
+        question_id: r.question_id,
+        selected_option_id: r.selected_option_id || null,
+        is_correct: false,
+        time_spent_seconds: Math.max(0, Math.round(Number(r.time_spent_seconds || 0))),
+        marks_awarded: 0,
+      }));
+
+      const { error: uErr } = await supabase
+        .from('attempt_responses')
+        .upsert(upsertRows, { onConflict: 'attempt_id,question_id' });
+      if (uErr) throw uErr;
+
+      return res.json({
+        success: true,
+        saved_count: upsertRows.length,
+        saved_at: new Date().toISOString(),
+      });
+    } catch (err) {
+      return res.status(500).json({ error: 'Autosave failed: ' + err.message });
+    }
+  }
+
+  try {
+    const attempt = db
+      .prepare('SELECT id, user_id, status FROM test_attempts WHERE id = ?')
+      .get(attemptId);
+    if (!attempt) return res.status(404).json({ error: 'Attempt not found' });
+    if (userId && attempt.user_id && attempt.user_id !== userId) {
+      return res.status(403).json({ error: 'Not authorized to modify this attempt' });
+    }
+    if (attempt.status !== 'IN_PROGRESS') {
+      return res.json({ success: true, locked: true, saved_count: 0, status: attempt.status });
+    }
+
+    const upsertStmt = db.prepare(`
+      INSERT INTO attempt_responses (id, attempt_id, question_id, selected_option_id, is_correct, time_spent_seconds, marks_awarded)
+      VALUES (?, ?, ?, ?, 0, ?, 0)
+      ON CONFLICT(attempt_id, question_id) DO UPDATE SET
+        selected_option_id = excluded.selected_option_id,
+        time_spent_seconds = excluded.time_spent_seconds
+    `);
+
+    const saveTx = db.transaction(() => {
+      for (const r of validItems) {
+        upsertStmt.run(
+          uuidv4(),
+          attemptId,
+          r.question_id,
+          r.selected_option_id || null,
+          Math.max(0, Math.round(Number(r.time_spent_seconds || 0)))
+        );
+      }
+    });
+    saveTx();
+
+    return res.json({
+      success: true,
+      saved_count: validItems.length,
+      saved_at: new Date().toISOString(),
+    });
+  } catch (err) {
+    return res.status(500).json({ error: 'Autosave failed: ' + err.message });
+  }
 });
 
 // 5. EVALUATION LOGIC: Submit responses, grade test, update streak, return full report
@@ -404,13 +550,41 @@ router.post('/attempt/:attemptId/submit', async (req, res) => {
     try {
       const { data: attempt } = await supabase
         .from('test_attempts')
-        .select('*')
+        .select('id, user_id, test_id, status, score, accuracy_percentage, total_time_spent_seconds')
         .eq('id', attemptId)
         .maybeSingle();
 
       if (!attempt) return res.status(404).json({ error: 'Attempt not found' });
       if (attempt.status === 'SUBMITTED') {
-        return res.status(400).json({ error: 'Attempt has already been evaluated' });
+        return res.json({
+          attempt_id: attemptId,
+          test_id: attempt.test_id,
+          status: 'SUBMITTED',
+          already_submitted: true,
+          total_score: Number(attempt.score || 0),
+          accuracy_percentage: Number(attempt.accuracy_percentage || 0),
+          total_time_spent_seconds: Number(attempt.total_time_spent_seconds || 0),
+        });
+      }
+
+      // Atomic idempotent claim: only ONE concurrent request can transition IN_PROGRESS -> SUBMITTED
+      const claimAt = new Date().toISOString();
+      const { data: claimed, error: claimErr } = await supabase
+        .from('test_attempts')
+        .update({ status: 'SUBMITTED', submitted_at: claimAt })
+        .eq('id', attemptId)
+        .eq('status', 'IN_PROGRESS')
+        .select('id')
+        .maybeSingle();
+
+      if (claimErr) throw claimErr;
+      if (!claimed) {
+        return res.json({
+          attempt_id: attemptId,
+          test_id: attempt.test_id,
+          status: 'SUBMITTED',
+          already_submitted: true,
+        });
       }
 
       const { data: test } = await supabase
@@ -424,9 +598,12 @@ router.post('/attempt/:attemptId/submit', async (req, res) => {
 
       const qIds = responses.map((r) => r.question_id);
       const [{ data: qRows }, { data: stRows }, { data: catRows }] = await Promise.all([
-        supabase.from('questions').select('*').in('id', qIds.length ? qIds : ['none']),
-        supabase.from('sub_topics').select('*'),
-        supabase.from('categories').select('*'),
+        supabase
+          .from('questions')
+          .select('id, prompt, options, correct_option_id, explanation, difficulty, sub_topic_id')
+          .in('id', qIds.length ? qIds : ['none']),
+        supabase.from('sub_topics').select('id, name, category_id'),
+        supabase.from('categories').select('id, name'),
       ]);
       const qMap = new Map((qRows || []).map((q) => [q.id, q]));
       const stMap = new Map((stRows || []).map((s) => [s.id, s]));
@@ -599,7 +776,16 @@ router.post('/attempt/:attemptId/submit', async (req, res) => {
   }
 
   if (attempt.status === 'SUBMITTED') {
-    return res.status(400).json({ error: 'Attempt has already been evaluated' });
+    return res.json({
+      attempt_id: attemptId,
+      test_id: attempt.test_id,
+      test_title: attempt.title,
+      status: 'SUBMITTED',
+      already_submitted: true,
+      total_score: Number(attempt.score || 0),
+      accuracy_percentage: Number(attempt.accuracy_percentage || 0),
+      total_time_spent_seconds: Number(attempt.total_time_spent_seconds || 0),
+    });
   }
 
   const now = new Date();

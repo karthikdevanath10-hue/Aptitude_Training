@@ -9,21 +9,36 @@ router.get('/dashboard', async (req, res) => {
   const userId = req.query.userId || 'demo-student-id';
 
   if (supabase) {
+    const startMs = Date.now();
     try {
-      const [{ data: user }, { data: attempts }, { data: categories }, { data: activityRows }] =
+      const [{ data: user }, { data: attempts }, { data: categories }, { data: activityRows }, { data: tests }] =
         await Promise.all([
-          supabase.from('users').select('*').eq('id', userId).maybeSingle(),
+          supabase
+            .from('users')
+            .select('id, full_name, email, role, current_streak, longest_streak, last_active_date, degree, college, batch, srn, target_companies, streak_freezes')
+            .eq('id', userId)
+            .maybeSingle(),
           supabase
             .from('test_attempts')
             .select('id, test_id, score, accuracy_percentage, total_time_spent_seconds, status, submitted_at')
             .eq('user_id', userId)
             .in('status', ['SUBMITTED', 'EXPIRED'])
-            .order('submitted_at', { ascending: false }),
+            .order('submitted_at', { ascending: false })
+            .limit(50),
           supabase.from('categories').select('id, name').order('id', { ascending: true }),
-          supabase.from('daily_user_activity').select('*').eq('user_id', userId),
+          supabase
+            .from('daily_user_activity')
+            .select('activity_date, tests_completed, questions_attempted, total_time_spent_seconds')
+            .eq('user_id', userId)
+            .order('activity_date', { ascending: true }),
+          supabase.from('tests').select('id, title'),
         ]);
 
-      const { data: tests } = await supabase.from('tests').select('id, title');
+      const durationMs = Date.now() - startMs;
+      if (durationMs > 1000) {
+        console.warn(`[Perf] /api/analytics/dashboard took ${durationMs}ms`);
+      }
+
       const testTitleMap = new Map((tests || []).map((t) => [t.id, t.title]));
 
       const list = attempts || [];

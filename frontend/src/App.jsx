@@ -1,10 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { UserCheck, X, ArrowRight, Accessibility, ChevronRight, MessageSquarePlus, ShieldAlert } from 'lucide-react';
 import Navbar from './components/Navbar';
+import RightSidebar from './components/RightSidebar';
 import HomeView from './components/HomeView';
 import LearnHub from './components/LearnHub';
 import PracticeHub from './components/PracticeHub';
 import RevisionHub from './components/RevisionHub';
+import AnalyticsPage from './components/AnalyticsPage';
+import HistoryPage from './components/HistoryPage';
+import AchievementsPage from './components/AchievementsPage';
+import CompanyReadinessPage from './components/CompanyReadinessPage';
 import CommunityResourcesHub from './components/CommunityResourcesHub';
 import DoubtAssistant from './components/DoubtAssistant';
 import Dashboard from './components/Dashboard';
@@ -70,6 +75,26 @@ export default function App() {
   const [activeLegalDoc, setActiveLegalDoc] = useState(null);
   const [cookieConsent, setCookieConsent] = useState(() => getCookieConsent());
   const [maintenanceBanner, setMaintenanceBanner] = useState(() => getMaintenanceBanner());
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('aptitudex_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('aptitudex_sidebar_collapsed', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     applyA11yPrefs(a11yPrefs);
@@ -84,8 +109,12 @@ export default function App() {
     learn: 'Learn Hub',
     practice: 'Practice Hub',
     tests: 'Mock Exams',
-    revision: 'Revision & Flashcards',
-    community: 'Community & Resources',
+    revision: 'Revision',
+    analytics: 'Analytics',
+    history: 'History',
+    achievements: 'Achievements',
+    company_readiness: 'Company Readiness',
+    community: 'Community',
     result: 'Result Report',
     profile: 'My Profile',
     admin: 'Admin Portal',
@@ -322,11 +351,14 @@ export default function App() {
           onOpenAuth={() => setShowAuthModal(true)}
           onLogout={handleLogout}
           isAdmin={isAdmin}
+          onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
         />
       )}
 
+      {/* Main Layout Row: Content + Collapsible Right Sidebar */}
+      <div className="flex-1 flex min-w-0">
       {/* Main Dynamic Viewport */}
-      <main className="flex-1">
+      <main className="flex-1 min-w-0">
         {/* Subtle Breadcrumb Navigation on internal views */}
         {currentView !== 'home' && currentView !== 'active_test' && VIEW_LABELS[currentView] && (
           <nav
@@ -433,6 +465,38 @@ export default function App() {
           />
         )}
 
+        {currentView === 'analytics' && currentUser && (
+          <AnalyticsPage
+            currentUser={currentUser}
+            userId={currentUser?.id}
+            onNavigateView={setCurrentView}
+          />
+        )}
+
+        {currentView === 'history' && currentUser && (
+          <HistoryPage
+            currentUser={currentUser}
+            userId={currentUser?.id}
+            onSelectAttempt={handleSelectPastAttempt}
+            onStartTest={handleStartTest}
+          />
+        )}
+
+        {currentView === 'achievements' && currentUser && (
+          <AchievementsPage
+            currentUser={currentUser}
+            userId={currentUser?.id}
+          />
+        )}
+
+        {currentView === 'company_readiness' && currentUser && (
+          <CompanyReadinessPage
+            currentUser={currentUser}
+            userId={currentUser?.id}
+            onNavigateView={setCurrentView}
+          />
+        )}
+
         {currentView === 'tests' && (
           <TestList
             onStartTest={handleStartTest}
@@ -482,6 +546,25 @@ export default function App() {
           />
         )}
       </main>
+
+      {/* Collapsible Right Sidebar (hidden during full-screen exam) */}
+      {currentView !== 'active_test' && (
+        <RightSidebar
+          currentView={currentView}
+          onNavigate={setCurrentView}
+          onNavigateSection={handleNavigateSection}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={toggleSidebarCollapsed}
+          mobileOpen={mobileDrawerOpen}
+          onCloseMobile={() => setMobileDrawerOpen(false)}
+          currentUser={currentUser}
+          isAdmin={isAdmin}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onLogout={handleLogout}
+          streak={userStreak}
+        />
+      )}
+      </div>
 
       {/* Floating AI Doubt Assistant (hidden during active exam) */}
       {currentView !== 'active_test' && (

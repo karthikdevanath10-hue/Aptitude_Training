@@ -1250,7 +1250,7 @@ export async function loginUser({ email, password }) {
     return { success: true, message: 'Signed in successfully!', user: profile };
   }
 
-  if (cleanEmail === 'student@placementprep.com') {
+  if (cleanEmail === 'student@placementprep.com' || cleanEmail === 'student@aptitudetraining.com') {
     const demoProfile = getLocalItem(getUserStorageKey('demo-student-id', 'profile'), {});
     setAuthSession(demoProfile);
     return { success: true, message: 'Signed in as Demo Student!', user: demoProfile };

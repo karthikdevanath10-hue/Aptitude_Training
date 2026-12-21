@@ -157,7 +157,7 @@ export default function AuthModal({ onAuthSuccess, onClose }) {
     setErrorMsg('');
     try {
       const res = await loginUser({
-        email: 'student@placementprep.com',
+        email: 'student@aptitudetraining.com',
         password: '',
       });
       onAuthSuccess(res.user, false);

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   Flame,
-  LogIn,
   LogOut,
   Menu,
   Moon,
@@ -41,31 +40,31 @@ export default function Navbar({
   };
 
   const linkClass = (active) =>
-    `px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+    `px-3 py-1 rounded-full text-xs font-medium tracking-tight transition-colors cursor-pointer ${
       active
-        ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40'
-        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-slate-800/60'
+        ? 'text-[#1d1d1f] dark:text-white bg-black/[0.05] dark:bg-white/10 font-semibold'
+        : 'text-[#6e6e73] dark:text-slate-300 hover:text-[#1d1d1f] dark:hover:text-white'
     }`;
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-2xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-40 bg-[#fbfbfd]/85 dark:bg-slate-900/85 backdrop-blur-xl border-b border-black/[0.06] dark:border-slate-800">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-13 flex items-center justify-between gap-4">
         {/* Left Brand */}
         <button
           type="button"
           onClick={() => handleNavClick('home')}
-          className="flex items-center gap-2.5 cursor-pointer shrink-0"
+          className="flex items-center gap-2 cursor-pointer shrink-0"
         >
-          <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shadow-xs">
-            <Sparkles className="w-4 h-4 text-white" />
+          <div className="w-7 h-7 rounded-lg bg-[#1d1d1f] dark:bg-white flex items-center justify-center">
+            <Sparkles className="w-3.5 h-3.5 text-white dark:text-[#1d1d1f]" />
           </div>
-          <span className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
-            Aptitude<span className="text-indigo-600 dark:text-indigo-400">X</span>
+          <span className="text-sm font-bold tracking-tight text-[#1d1d1f] dark:text-white">
+            AptitudeX
           </span>
         </button>
 
-        {/* Center Navigation Links (Desktop) */}
-        <nav className="hidden md:flex items-center gap-1">
+        {/* Center Minimal Navigation */}
+        <nav className="hidden md:flex items-center gap-2">
           <button
             type="button"
             onClick={() => handleNavClick('home')}
@@ -110,35 +109,29 @@ export default function Navbar({
         </nav>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-          {/* Theme Toggle */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onToggleTheme}
             aria-label="Toggle Theme"
             title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
-            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+            className="p-1.5 rounded-full text-[#6e6e73] hover:text-[#1d1d1f] dark:text-slate-300 dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/10 cursor-pointer"
           >
-            {theme === 'light' ? (
-              <Moon className="w-4 h-4 text-slate-700" />
-            ) : (
-              <Sun className="w-4 h-4 text-amber-400" />
-            )}
+            {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 text-amber-400" />}
           </button>
 
           {currentUser ? (
             <>
-              {/* Admin Panel Toggle (Only for Admin) */}
               {isAdmin && (
                 <button
                   type="button"
                   onClick={() =>
                     setCurrentView(currentView === 'admin' ? 'dashboard' : 'admin')
                   }
-                  className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                  className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
                     currentView === 'admin'
-                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                      : 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100'
+                      ? 'bg-[#0071e3] text-white'
+                      : 'bg-[#0071e3]/10 text-[#0071e3] dark:text-blue-400 hover:bg-[#0071e3]/15'
                   }`}
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
@@ -146,37 +139,36 @@ export default function Navbar({
                 </button>
               )}
 
-              {/* Streak Pill */}
               <button
                 type="button"
                 onClick={() => handleNavClick('profile')}
                 title="Daily Practice Streak"
-                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer"
+                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-semibold cursor-pointer"
               >
                 <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
                 <span>{streak}d</span>
               </button>
 
-              {/* User Profile Chip */}
               <button
                 type="button"
                 onClick={() => handleNavClick('profile')}
-                className="hidden sm:inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-indigo-300 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer"
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-black/10 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-[#1d1d1f] dark:text-slate-100 cursor-pointer"
               >
-                <User className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                <span className="max-w-[110px] truncate">{candidateName}</span>
+                <User className="w-3.5 h-3.5 text-[#0071e3]" />
+                <span className="max-w-[100px] truncate">{candidateName}</span>
                 {isAdmin && (
-                  <span className="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 text-[10px] font-extrabold">
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3] text-[10px] font-bold">
                     ADMIN
                   </span>
                 )}
               </button>
 
-              {/* Logout */}
               <button
                 type="button"
                 onClick={onLogout}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 hover:border-rose-200 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
+                aria-label="Logout"
+                title="Logout"
+                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-[#6e6e73] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Logout</span>
@@ -186,32 +178,30 @@ export default function Navbar({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-xs cursor-pointer"
+              className="px-4 py-1.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-xs font-medium cursor-pointer"
             >
-              <LogIn className="w-4 h-4" />
-              <span>Login / Sign Up</span>
+              Sign In
             </button>
           )}
 
-          {/* Mobile Menu Toggle */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label="Toggle Menu"
-            className="md:hidden p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+            className="md:hidden p-1.5 rounded-full text-[#1d1d1f] dark:text-slate-200 cursor-pointer"
           >
             {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Dropdown Menu */}
+      {/* Mobile Dropdown */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 space-y-1.5">
+        <div className="md:hidden border-t border-black/[0.06] dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 space-y-1">
           <button
             type="button"
             onClick={() => handleNavClick('home')}
-            className="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="w-full text-left px-3 py-2 rounded-xl text-sm font-medium text-[#1d1d1f] dark:text-slate-200 hover:bg-black/[0.04] cursor-pointer"
           >
             Home
           </button>
@@ -219,7 +209,7 @@ export default function Navbar({
             <button
               type="button"
               onClick={() => handleNavClick('dashboard')}
-              className="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="w-full text-left px-3 py-2 rounded-xl text-sm font-medium text-[#1d1d1f] dark:text-slate-200 hover:bg-black/[0.04] cursor-pointer"
             >
               Dashboard
             </button>
@@ -227,27 +217,27 @@ export default function Navbar({
           <button
             type="button"
             onClick={() => handleNavClick('tests')}
-            className="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="w-full text-left px-3 py-2 rounded-xl text-sm font-medium text-[#1d1d1f] dark:text-slate-200 hover:bg-black/[0.04] cursor-pointer"
           >
             Mock Exams
           </button>
           <button
             type="button"
             onClick={() => handleNavClick('home', 'about')}
-            className="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="w-full text-left px-3 py-2 rounded-xl text-sm font-medium text-[#1d1d1f] dark:text-slate-200 hover:bg-black/[0.04] cursor-pointer"
           >
             About
           </button>
           <button
             type="button"
             onClick={() => handleNavClick('home', 'contact')}
-            className="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="w-full text-left px-3 py-2 rounded-xl text-sm font-medium text-[#1d1d1f] dark:text-slate-200 hover:bg-black/[0.04] cursor-pointer"
           >
             Contact
           </button>
 
           {currentUser && (
-            <div className="pt-2 mt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+            <div className="pt-2 mt-2 border-t border-black/[0.06] dark:border-slate-800 flex items-center justify-between gap-2">
               {isAdmin && (
                 <button
                   type="button"
@@ -255,7 +245,7 @@ export default function Navbar({
                     setMobileMenuOpen(false);
                     setCurrentView(currentView === 'admin' ? 'dashboard' : 'admin');
                   }}
-                  className="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-1.5 rounded-full bg-[#0071e3] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
                   <span>Admin Panel</span>
@@ -264,7 +254,7 @@ export default function Navbar({
               <button
                 type="button"
                 onClick={() => handleNavClick('profile')}
-                className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+                className="px-3 py-1.5 rounded-full bg-black/[0.05] dark:bg-slate-800 text-[#1d1d1f] dark:text-slate-200 text-xs font-medium cursor-pointer"
               >
                 Profile ({streak}d)
               </button>
@@ -274,7 +264,7 @@ export default function Navbar({
                   setMobileMenuOpen(false);
                   onLogout();
                 }}
-                className="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 text-xs font-semibold cursor-pointer"
+                className="px-3 py-1.5 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 text-xs font-medium cursor-pointer"
               >
                 Logout
               </button>

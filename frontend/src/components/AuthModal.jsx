@@ -197,8 +197,8 @@ export default function AuthModal({ onAuthSuccess, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs overflow-y-auto">
-      <div className="card-live relative w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-5 my-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-md overflow-y-auto">
+      <div className="card-live relative w-full max-w-md bg-white dark:bg-slate-900 border border-black/[0.06] dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 my-auto">
         {/* Close Button */}
         {onClose && (
           <button
@@ -222,15 +222,15 @@ export default function AuthModal({ onAuthSuccess, onClose }) {
           </h2>
         </div>
 
-        {/* Student | Admin Pill Toggle (matching AcademiX Student | Faculty) */}
-        <div className="grid grid-cols-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl text-xs font-bold">
+        {/* Student | Admin Pill Toggle */}
+        <div className="grid grid-cols-2 p-1 bg-[#f5f5f7] dark:bg-slate-800 rounded-full text-xs font-semibold">
           <button
             type="button"
             onClick={() => switchRole('student')}
-            className={`py-2.5 rounded-lg cursor-pointer transition-colors ${
+            className={`py-2 rounded-full cursor-pointer transition-colors ${
               roleTab === 'student'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-[#0071e3] text-white shadow-xs'
+                : 'text-[#6e6e73] dark:text-slate-300 hover:text-[#1d1d1f] dark:hover:text-white'
             }`}
           >
             Student
@@ -238,10 +238,10 @@ export default function AuthModal({ onAuthSuccess, onClose }) {
           <button
             type="button"
             onClick={() => switchRole('admin')}
-            className={`py-2.5 rounded-lg cursor-pointer transition-colors ${
+            className={`py-2 rounded-full cursor-pointer transition-colors ${
               roleTab === 'admin'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-[#0071e3] text-white shadow-xs'
+                : 'text-[#6e6e73] dark:text-slate-300 hover:text-[#1d1d1f] dark:hover:text-white'
             }`}
           >
             Admin
@@ -315,7 +315,7 @@ export default function AuthModal({ onAuthSuccess, onClose }) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-xs cursor-pointer disabled:opacity-60"
+              className="w-full py-2.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white font-medium text-sm shadow-xs cursor-pointer disabled:opacity-60"
             >
               {loading ? 'Processing...' : 'Log In'}
             </button>
@@ -527,7 +527,7 @@ export default function AuthModal({ onAuthSuccess, onClose }) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-xs cursor-pointer disabled:opacity-60"
+              className="w-full py-2.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white font-medium text-sm shadow-xs cursor-pointer disabled:opacity-60"
             >
               {loading ? 'Processing...' : 'Log In'}
             </button>

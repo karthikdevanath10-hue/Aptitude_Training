@@ -243,7 +243,7 @@ export default function App() {
     (!currentUser.college || !currentUser.degree);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-indigo-600 selection:text-white">
+    <div className="min-h-screen bg-[#f5f5f7] dark:bg-slate-950 text-[#1d1d1f] dark:text-slate-100 flex flex-col font-sans selection:bg-[#0071e3] selection:text-white">
       {/* Auth Modal */}
       {showAuthModal && (
         <AuthModal
@@ -375,23 +375,23 @@ export default function App() {
         )}
       </main>
 
-      {/* Clean AcademiX-Style Footer */}
+      {/* Clean Apple-Style Footer */}
       {currentView !== 'active_test' && (
-        <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-8 text-xs text-slate-500 dark:text-slate-400">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <footer className="border-t border-black/[0.06] dark:border-slate-800 bg-[#f5f5f7] dark:bg-slate-900 py-8 text-xs text-[#6e6e73] dark:text-slate-400">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-2">
-              <span className="font-extrabold text-sm text-slate-900 dark:text-white">
-                Aptitude<span className="text-indigo-600 dark:text-indigo-400">X</span>
+              <span className="font-bold text-sm text-[#1d1d1f] dark:text-white">
+                AptitudeX
               </span>
               <span>&bull;</span>
               <span>KauraHub Campus Placement Platform</span>
             </div>
 
-            <div className="flex items-center gap-5 font-semibold">
+            <div className="flex items-center gap-5 font-medium">
               <button
                 type="button"
                 onClick={() => handleNavigateSection('home')}
-                className="hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
+                className="hover:text-[#1d1d1f] dark:hover:text-white cursor-pointer"
               >
                 Home
               </button>
@@ -400,21 +400,21 @@ export default function App() {
                 onClick={() =>
                   currentUser ? setCurrentView('tests') : setShowAuthModal(true)
                 }
-                className="hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
+                className="hover:text-[#1d1d1f] dark:hover:text-white cursor-pointer"
               >
                 Mock Exams
               </button>
               <button
                 type="button"
                 onClick={() => handleNavigateSection('about')}
-                className="hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
+                className="hover:text-[#1d1d1f] dark:hover:text-white cursor-pointer"
               >
                 About
               </button>
               <button
                 type="button"
                 onClick={() => handleNavigateSection('contact')}
-                className="hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
+                className="hover:text-[#1d1d1f] dark:hover:text-white cursor-pointer"
               >
                 Contact
               </button>

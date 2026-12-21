@@ -11,6 +11,7 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { getAnnouncements } from '../utils/platformOpsStorage';
 
 export default function Navbar({
   currentView,
@@ -164,9 +165,11 @@ export default function Navbar({
                   <div className="p-2.5 rounded-xl bg-[#f5f5f7] dark:bg-slate-800/70">
                     <strong>Daily Streak:</strong> {streak > 0 ? `Keep your ${streak}-day streak alive!` : 'Complete a quick drill today to start your streak.'}
                   </div>
-                  <div className="p-2.5 rounded-xl bg-[#f5f5f7] dark:bg-slate-800/70">
-                    <strong>Smart Tip:</strong> Review formulas &amp; flashcards inside the Revision tab.
-                  </div>
+                  {getAnnouncements().slice(0, 3).map((ann) => (
+                    <div key={ann.id} className="p-2.5 rounded-xl bg-[#f5f5f7] dark:bg-slate-800/70">
+                      <strong>{ann.title}:</strong> {ann.message}
+                    </div>
+                  ))}
                   <button
                     type="button"
                     onClick={() => setShowNotifs(false)}

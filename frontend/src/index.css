@@ -31,6 +31,34 @@
     0 4px 12px -4px rgba(0, 113, 227, 0.08);
 }
 
+/* Accessibility modes (controlled via Accessibility Drawer) */
+html.a11y-font-sm { font-size: 15px; }
+html.a11y-font-lg { font-size: 17.5px; }
+
+html.a11y-contrast {
+  filter: contrast(1.16);
+}
+
+html.a11y-dyslexia body {
+  letter-spacing: 0.03em;
+  word-spacing: 0.08em;
+  line-height: 1.65;
+}
+
+html.a11y-reduced-motion *,
+html.a11y-reduced-motion *::before,
+html.a11y-reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+*:focus-visible {
+  outline: 2px solid #0071e3;
+  outline-offset: 2px;
+}
+
 /* Custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

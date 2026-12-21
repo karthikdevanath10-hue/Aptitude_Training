@@ -20,10 +20,45 @@ try {
   console.warn('Init notice:', e.message);
 }
 
+// Security headers middleware (lightweight helmet-style defaults)
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.removeHeader('X-Powered-By');
+  next();
+});
+
+// Lightweight in-memory rate limiter (skipped in test environment)
+const rateLimitBuckets = new Map();
+function createRateLimiter({ windowMs, max }) {
+  return (req, res, next) => {
+    if (process.env.NODE_ENV === 'test') return next();
+    const key = `${req.ip || 'unknown'}:${req.baseUrl || req.path.split('/').slice(0, 3).join('/')}`;
+    const now = Date.now();
+    const bucket = rateLimitBuckets.get(key);
+    if (!bucket || now - bucket.start > windowMs) {
+      rateLimitBuckets.set(key, { start: now, count: 1 });
+      return next();
+    }
+    bucket.count += 1;
+    if (bucket.count > max) {
+      return res.status(429).json({
+        error: 'Too many requests. Please wait a moment and try again.',
+      });
+    }
+    return next();
+  };
+}
+
 // Middleware
 app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+app.use('/api/user/login', createRateLimiter({ windowMs: 60 * 1000, max: 30 }));
+app.use('/api/user/signup', createRateLimiter({ windowMs: 60 * 1000, max: 20 }));
+app.use('/api/', createRateLimiter({ windowMs: 60 * 1000, max: 300 }));
 
 // CSV Template download route for bulk question uploads
 app.get('/api/questions/template/csv', (req, res) => {
@@ -41,6 +76,10 @@ app.get('/api/health', (req, res) => {
     status: 'UP',
     database: supabase ? 'Supabase (Active)' : db ? 'SQLite (Active)' : 'Client Fallback / Serverless Mode',
     message: 'AptitudeX Backend API is running',
+    security: {
+      headers: true,
+      rateLimiting: process.env.NODE_ENV !== 'test',
+    },
     timestamp: new Date().toISOString()
   });
 });

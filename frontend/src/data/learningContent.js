@@ -563,4 +563,24 @@ export const LEGAL_DOCS = {
     title: 'Content & Exam Disclaimer',
     body: 'Company-calibrated mock tests (TCS, Infosys, Wipro, Accenture, Amazon) are modeled after publicly known exam patterns for practice purposes and are not officially affiliated with those companies.',
   },
+  accessibility: {
+    title: 'Accessibility Statement (WCAG 2.1 AA Target)',
+    body: 'AptitudeX supports full keyboard navigation, visible focus outlines, adjustable text size, high-contrast mode, reduced-motion mode, dyslexia-friendly spacing, and mobile-friendly touch targets. Use the Accessibility button in the footer to customize your reading experience.',
+  },
+  integrity: {
+    title: 'Anti-Cheating & Proctoring Policy',
+    body: 'Standard practice sessions remain unproctored. Timed mock exams may log tab-switches locally to help learners simulate strict exam discipline. Formal institutional tests require explicit consent prior to any enhanced monitoring.',
+  },
+  copyright: {
+    title: 'Copyright & Content Usage Policy',
+    body: 'Original explanations, shortcut sheets, and interactive simulators belong to AptitudeX / KauraHub. Learners may download printable sheets for personal non-commercial exam preparation.',
+  },
+  moderation: {
+    title: 'Community Moderation Policy',
+    body: 'Doubt discussions and comments must stay respectful and focused on aptitude learning. Spam, abusive content, or leaked proprietary exam papers are removed by administrators.',
+  },
+  grievance: {
+    title: 'Grievance Officer & Data Requests',
+    body: 'For privacy inquiries, data export/deletion requests, copyright notices, or platform grievances, contact Karthik D at +91 8660954976 or support@kaurahub.com (Bengaluru, Karnataka, India). Requests are acknowledged within 48 hours.',
+  },
 };

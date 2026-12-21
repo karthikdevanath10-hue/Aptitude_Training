@@ -13,9 +13,16 @@ import {
 } from '../services/dataService';
 import { generateQuestionsWithAI, generateMockTestWithAI } from '../utils/aiQuestionGenerator';
 import { getReportedQuestions, resolveReportedQuestion } from '../utils/learningStorage';
+import { logAdminAction } from '../utils/platformOpsStorage';
+import {
+  AdminInsightsPanel,
+  AdminTaxonomyMaterialsPanel,
+  AdminTpoPanel,
+  AdminOperationsPanel,
+} from './AdminOpsPanels';
 
 export default function AdminPortal() {
-  const [activeTab, setActiveTab] = useState('questions'); // 'questions' | 'tests' | 'users' | 'reports'
+  const [activeTab, setActiveTab] = useState('questions'); // 'overview' | 'questions' | 'tests' | 'content' | 'users' | 'tpo' | 'reports' | 'ops'
   const [selectedLevelPage, setSelectedLevelPage] = useState(null); // null | 1 | 2 | 3
   const [users, setUsers] = useState([]);
   const [reportedQuestions, setReportedQuestions] = useState([]);
@@ -174,9 +181,11 @@ export default function AdminPortal() {
     try {
       if (editingQuestion) {
         await updateQuestion(editingQuestion.id, payload);
+        logAdminAction('Updated Question', `ID ${editingQuestion.id}`);
         alert('Question updated successfully!');
       } else {
         await createQuestion(payload);
+        logAdminAction('Created Question', payload.prompt.slice(0, 60));
         alert('Question created and added to the repository!');
       }
       setShowAddModal(false);
@@ -225,6 +234,7 @@ export default function AdminPortal() {
     if (!confirm('Are you sure you want to delete this question?')) return;
     try {
       await deleteQuestion(id);
+      logAdminAction('Deleted Question', `ID ${id}`);
       setQuestions(prev => prev.filter(q => q.id !== id));
     } catch (err) {
       alert('Error deleting question');
@@ -259,6 +269,7 @@ export default function AdminPortal() {
     e.preventDefault();
     try {
       await createTest(testForm);
+      logAdminAction('Created Mock Test', testForm.title);
       setShowCreateTestModal(false);
       setTestForm({
         title: '',
@@ -280,6 +291,7 @@ export default function AdminPortal() {
     if (!confirm('Are you sure you want to delete this mock test?')) return;
     try {
       await deleteTest(id);
+      logAdminAction('Deleted Mock Test', `ID ${id}`);
       setTests(prev => prev.filter(t => t.id !== id));
     } catch (err) {
       alert('Error deleting test');
@@ -292,6 +304,10 @@ export default function AdminPortal() {
     if (!confirm(`Are you sure you want to ${actionLabel} ${user.full_name || user.email}?`)) return;
     try {
       await adminTerminateUser(user.id, nextStatus);
+      logAdminAction(
+        nextStatus === 'terminated' ? 'Terminated User' : 'Reactivated User',
+        user.email || user.id
+      );
       setUsers((prev) =>
         prev.map((u) => (u.id === user.id ? { ...u, status: nextStatus } : u))
       );
@@ -304,6 +320,7 @@ export default function AdminPortal() {
     if (!confirm(`Permanently delete account and all test progress for ${user.full_name || user.email}? This cannot be undone.`)) return;
     try {
       await adminDeleteUser(user.id);
+      logAdminAction('Deleted User Account', user.email || user.id);
       setUsers((prev) => prev.filter((u) => u.id !== user.id));
     } catch (err) {
       alert('Failed to delete user: ' + err.message);
@@ -489,50 +506,36 @@ export default function AdminPortal() {
         </div>
 
         {/* Tab Switcher */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 w-full sm:w-auto p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 gap-0.5">
-          <button
-            onClick={() => setActiveTab('questions')}
-            className={`px-3 sm:px-4 py-2 rounded-lg text-xs font-bold text-center cursor-pointer ${
-              activeTab === 'questions'
-                ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            Questions ({questions.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('tests')}
-            className={`px-3 sm:px-4 py-2 rounded-lg text-xs font-bold text-center cursor-pointer ${
-              activeTab === 'tests'
-                ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            Mock Tests ({tests.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('users')}
-            className={`px-3 sm:px-4 py-2 rounded-lg text-xs font-bold text-center cursor-pointer ${
-              activeTab === 'users'
-                ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            Users ({users.length})
-          </button>
-          <button
-            onClick={() => {
-              setReportedQuestions(getReportedQuestions());
-              setActiveTab('reports');
-            }}
-            className={`px-3 sm:px-4 py-2 rounded-lg text-xs font-bold text-center cursor-pointer ${
-              activeTab === 'reports'
-                ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            Reports ({reportedQuestions.filter((r) => r.status !== 'resolved').length})
-          </button>
+        <div className="flex flex-wrap w-full sm:w-auto p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 gap-1">
+          {[
+            { id: 'overview', label: 'Overview' },
+            { id: 'questions', label: `Questions (${questions.length})` },
+            { id: 'tests', label: `Mock Tests (${tests.length})` },
+            { id: 'content', label: 'CMS' },
+            { id: 'users', label: `Users (${users.length})` },
+            { id: 'tpo', label: 'TPO / Cohorts' },
+            {
+              id: 'reports',
+              label: `Reports (${reportedQuestions.filter((r) => r.status !== 'resolved').length})`,
+              onOpen: () => setReportedQuestions(getReportedQuestions()),
+            },
+            { id: 'ops', label: 'Operations' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => {
+                if (tab.onOpen) tab.onOpen();
+                setActiveTab(tab.id);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold text-center cursor-pointer whitespace-nowrap ${
+                activeTab === tab.id
+                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -564,6 +567,27 @@ export default function AdminPortal() {
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Session persisted</div>
         </div>
       </div>
+
+      {/* TAB 0: EXECUTIVE ADMIN OVERVIEW & QUALITY SCANNER */}
+      {activeTab === 'overview' && (
+        <AdminInsightsPanel
+          questions={questions}
+          tests={tests}
+          users={users}
+          reportedQuestions={reportedQuestions}
+        />
+      )}
+
+      {/* TAB: SUBJECT TAXONOMY & STUDY MATERIAL CMS */}
+      {activeTab === 'content' && <AdminTaxonomyMaterialsPanel />}
+
+      {/* TAB: INSTITUTION / TPO COHORTS */}
+      {activeTab === 'tpo' && <AdminTpoPanel users={users} tests={tests} />}
+
+      {/* TAB: PLATFORM OPERATIONS (REPORTS, TICKETS, ANNOUNCEMENTS, AUDIT, BACKUP) */}
+      {activeTab === 'ops' && (
+        <AdminOperationsPanel questions={questions} tests={tests} users={users} />
+      )}
 
       {/* TAB 1: QUESTION REPOSITORY */}
       {activeTab === 'questions' && (
@@ -1235,6 +1259,7 @@ export default function AdminPortal() {
                             onClick={() => {
                               const next = resolveReportedQuestion(rep.id);
                               setReportedQuestions(next);
+                              logAdminAction('Resolved Reported Question', `Question ${rep.questionId}`);
                             }}
                             className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                           >

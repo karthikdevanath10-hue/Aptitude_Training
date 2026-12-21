@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { UserCheck, X, ArrowRight } from 'lucide-react';
+import { UserCheck, X, ArrowRight, Accessibility, ChevronRight, MessageSquarePlus, ShieldAlert } from 'lucide-react';
 import Navbar from './components/Navbar';
 import HomeView from './components/HomeView';
 import LearnHub from './components/LearnHub';
@@ -14,6 +14,18 @@ import ResultReport from './components/ResultReport';
 import AdminPortal from './components/AdminPortal';
 import ProfileAccount from './components/ProfileAccount';
 import AuthModal from './components/AuthModal';
+import AccessibilityModal from './components/AccessibilityModal';
+import FeedbackModal from './components/FeedbackModal';
+import CookieBanner from './components/CookieBanner';
+import { LEGAL_DOCS } from './data/learningContent';
+import {
+  applyA11yPrefs,
+  getA11yPrefs,
+  getCookieConsent,
+  getMaintenanceBanner,
+  saveA11yPrefs,
+  saveCookieConsent,
+} from './utils/platformOpsStorage';
 import {
   startTestSession,
   getAttemptResults,
@@ -52,6 +64,32 @@ export default function App() {
   const [candidateName, setCandidateName] = useState(
     () => currentUser?.full_name || 'Candidate'
   );
+  const [a11yPrefs, setA11yPrefs] = useState(() => getA11yPrefs());
+  const [showA11yModal, setShowA11yModal] = useState(false);
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
+  const [activeLegalDoc, setActiveLegalDoc] = useState(null);
+  const [cookieConsent, setCookieConsent] = useState(() => getCookieConsent());
+  const [maintenanceBanner, setMaintenanceBanner] = useState(() => getMaintenanceBanner());
+
+  useEffect(() => {
+    applyA11yPrefs(a11yPrefs);
+  }, [a11yPrefs]);
+
+  useEffect(() => {
+    setMaintenanceBanner(getMaintenanceBanner());
+  }, [currentView]);
+
+  const VIEW_LABELS = {
+    dashboard: 'Dashboard',
+    learn: 'Learn Hub',
+    practice: 'Practice Hub',
+    tests: 'Mock Exams',
+    revision: 'Revision & Flashcards',
+    community: 'Community & Resources',
+    result: 'Result Report',
+    profile: 'My Profile',
+    admin: 'Admin Portal',
+  };
 
   // Default to clean Light Mode (aptitude_theme_v2)
   const [theme, setTheme] = useState(() => {
@@ -260,6 +298,16 @@ export default function App() {
         />
       )}
 
+      {/* Maintenance Announcement Banner (configured from Admin Operations) */}
+      {maintenanceBanner?.enabled && maintenanceBanner?.message && currentView !== 'active_test' && (
+        <div className="bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 px-4 py-2 text-xs text-amber-900 dark:text-amber-200">
+          <div className="max-w-6xl mx-auto flex items-center justify-center gap-2 font-medium">
+            <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+            <span>{maintenanceBanner.message}</span>
+          </div>
+        </div>
+      )}
+
       {/* Top Sticky Navbar (hidden during distraction-free exam) */}
       {currentView !== 'active_test' && (
         <Navbar
@@ -279,6 +327,26 @@ export default function App() {
 
       {/* Main Dynamic Viewport */}
       <main className="flex-1">
+        {/* Subtle Breadcrumb Navigation on internal views */}
+        {currentView !== 'home' && currentView !== 'active_test' && VIEW_LABELS[currentView] && (
+          <nav
+            aria-label="Breadcrumb"
+            className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 text-[11px] font-medium text-[#6e6e73] dark:text-slate-400 flex items-center gap-1.5"
+          >
+            <button
+              type="button"
+              onClick={() => setCurrentView('home')}
+              className="hover:text-[#0071e3] cursor-pointer"
+            >
+              Home
+            </button>
+            <ChevronRight className="w-3 h-3 opacity-60" />
+            <span className="text-[#1d1d1f] dark:text-white font-semibold">
+              {VIEW_LABELS[currentView]}
+            </span>
+          </nav>
+        )}
+
         {currentView === 'home' && (
           <HomeView
             currentUser={currentUser}
@@ -420,54 +488,161 @@ export default function App() {
         <DoubtAssistant userId={currentUser?.id} />
       )}
 
-      {/* Clean Apple-Style Footer */}
+      {/* Clean Apple-Style Footer with Legal, Accessibility & Support */}
       {currentView !== 'active_test' && (
         <footer className="border-t border-black/[0.06] dark:border-slate-800 bg-[#f5f5f7] dark:bg-slate-900 py-8 text-xs text-[#6e6e73] dark:text-slate-400">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-sm text-[#1d1d1f] dark:text-white">
-                AptitudeX
-              </span>
-              <span>&bull;</span>
-              <span>KauraHub Campus Placement Platform</span>
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-sm text-[#1d1d1f] dark:text-white">
+                  AptitudeX
+                </span>
+                <span>&bull;</span>
+                <span>KauraHub Campus Placement Platform</span>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5 font-medium">
+                <button
+                  type="button"
+                  onClick={() => handleNavigateSection('home')}
+                  className="hover:text-[#1d1d1f] dark:hover:text-white cursor-pointer"
+                >
+                  Home
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    currentUser ? setCurrentView('tests') : setShowAuthModal(true)
+                  }
+                  className="hover:text-[#1d1d1f] dark:hover:text-white cursor-pointer"
+                >
+                  Mock Exams
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNavigateSection('about')}
+                  className="hover:text-[#1d1d1f] dark:hover:text-white cursor-pointer"
+                >
+                  About
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNavigateSection('contact')}
+                  className="hover:text-[#1d1d1f] dark:hover:text-white cursor-pointer"
+                >
+                  Contact
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowFeedbackModal(true)}
+                  className="inline-flex items-center gap-1 hover:text-[#0071e3] cursor-pointer"
+                >
+                  <MessageSquarePlus className="w-3.5 h-3.5" />
+                  <span>Support</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowA11yModal(true)}
+                  className="inline-flex items-center gap-1 hover:text-[#0071e3] cursor-pointer"
+                >
+                  <Accessibility className="w-3.5 h-3.5" />
+                  <span>Accessibility</span>
+                </button>
+              </div>
             </div>
 
-            <div className="flex items-center gap-5 font-medium">
-              <button
-                type="button"
-                onClick={() => handleNavigateSection('home')}
-                className="hover:text-[#1d1d1f] dark:hover:text-white cursor-pointer"
-              >
-                Home
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  currentUser ? setCurrentView('tests') : setShowAuthModal(true)
-                }
-                className="hover:text-[#1d1d1f] dark:hover:text-white cursor-pointer"
-              >
-                Mock Exams
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavigateSection('about')}
-                className="hover:text-[#1d1d1f] dark:hover:text-white cursor-pointer"
-              >
-                About
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavigateSection('contact')}
-                className="hover:text-[#1d1d1f] dark:hover:text-white cursor-pointer"
-              >
-                Contact
-              </button>
+            <div className="pt-4 border-t border-black/[0.05] dark:border-slate-800 flex flex-col md:flex-row items-center justify-between gap-3 text-[11px]">
+              <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+                {[
+                  { key: 'privacy', label: 'Privacy' },
+                  { key: 'terms', label: 'Terms' },
+                  { key: 'cookies', label: 'Cookies' },
+                  { key: 'accessibility', label: 'Accessibility Statement' },
+                  { key: 'integrity', label: 'Anti-Cheating' },
+                  { key: 'copyright', label: 'Copyright' },
+                  { key: 'moderation', label: 'Moderation' },
+                  { key: 'grievance', label: 'Grievance Officer' },
+                ].map((doc) => (
+                  <button
+                    key={doc.key}
+                    type="button"
+                    onClick={() => setActiveLegalDoc(LEGAL_DOCS[doc.key])}
+                    className="hover:text-[#1d1d1f] dark:hover:text-white cursor-pointer"
+                  >
+                    {doc.label}
+                  </button>
+                ))}
+              </div>
+              <div>&copy; {new Date().getFullYear()} AptitudeX. All rights reserved.</div>
             </div>
-
-            <div>&copy; {new Date().getFullYear()} AptitudeX. All rights reserved.</div>
           </div>
         </footer>
+      )}
+
+      {/* Accessibility Settings Modal */}
+      {showA11yModal && (
+        <AccessibilityModal
+          prefs={a11yPrefs}
+          onChange={(next) => setA11yPrefs(saveA11yPrefs(next))}
+          onClose={() => setShowA11yModal(false)}
+          onOpenStatement={() => {
+            setShowA11yModal(false);
+            setActiveLegalDoc(LEGAL_DOCS.accessibility);
+          }}
+        />
+      )}
+
+      {/* Feedback & Support Ticket Modal */}
+      {showFeedbackModal && (
+        <FeedbackModal
+          currentUser={currentUser}
+          onClose={() => setShowFeedbackModal(false)}
+        />
+      )}
+
+      {/* Legal Policy Modal */}
+      {activeLegalDoc && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-zinc-800 rounded-3xl max-w-md w-full p-6 shadow-xl space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="text-base font-bold text-[#1d1d1f] dark:text-white">
+                {activeLegalDoc.title}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setActiveLegalDoc(null)}
+                aria-label="Close policy dialog"
+                className="p-1.5 rounded-full text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-[#6e6e73] dark:text-zinc-300 leading-relaxed">
+              {activeLegalDoc.body}
+            </p>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setActiveLegalDoc(null)}
+                className="px-5 py-2 rounded-full bg-[#0071e3] text-white text-xs font-semibold cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Minimal Cookie Consent Banner */}
+      {!cookieConsent && currentView !== 'active_test' && (
+        <CookieBanner
+          onAccept={(choice) => setCookieConsent(saveCookieConsent(choice))}
+          onOpenPolicy={() => setActiveLegalDoc(LEGAL_DOCS.cookies)}
+        />
       )}
     </div>
   );

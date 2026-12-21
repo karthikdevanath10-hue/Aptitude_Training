@@ -9,6 +9,7 @@ import {
   getUserProfile, updateUserProfile, resetAccountProgress, 
   freezeStreak, getDashboardData 
 } from '../services/dataService';
+import { downloadJson, submitSupportTicket } from '../utils/platformOpsStorage';
 
 const AVAILABLE_COMPANIES = [
   'TCS', 'Infosys', 'Wipro', 'Accenture', 'Amazon', 
@@ -654,6 +655,52 @@ export default function ProfileAccount({ onSelectAttempt, theme, onToggleTheme, 
             </div>
           </>
         )}
+      </div>
+
+      {/* Privacy & Data Portability Controls */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <Shield className="w-4 h-4 text-[#0071e3]" />
+            <span>Your Data &amp; Privacy</span>
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Export a copy of your profile &amp; analytics anytime, or submit an account deletion request.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              downloadJson(`aptitudex-my-data-${new Date().toISOString().slice(0, 10)}.json`, {
+                exportedAt: new Date().toISOString(),
+                profile,
+                dashboardData,
+              });
+            }}
+            className="px-4 py-2 rounded-full bg-[#f5f5f7] dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[#1d1d1f] dark:text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Export My Data</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              submitSupportTicket({
+                name: profile?.full_name || currentUser?.full_name || 'Student',
+                email: profile?.email || currentUser?.email || '',
+                category: 'Account / Data Request',
+                message: 'User requested permanent account & data deletion from Profile settings.',
+                userId: targetUserId,
+              });
+              alert('Your account deletion request has been submitted to the admin team.');
+            }}
+            className="px-4 py-2 rounded-full bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Request Deletion</span>
+          </button>
+        </div>
       </div>
 
       {/* Confirmation Reset Modal */}

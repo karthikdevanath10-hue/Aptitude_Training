@@ -111,4 +111,14 @@ describe('AptitudeX Backend API', () => {
     const res = await request(app).post('/api/questions/bulk-upload');
     expect(res.statusCode).toBe(400);
   });
+
+  test('API responses include security headers and hide x-powered-by', async () => {
+    const res = await request(app).get('/api/health');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['x-frame-options']).toBe('DENY');
+    expect(res.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+    expect(res.headers['x-powered-by']).toBeUndefined();
+    expect(res.body.security).toBeDefined();
+    expect(res.body.security.headers).toBe(true);
+  });
 });

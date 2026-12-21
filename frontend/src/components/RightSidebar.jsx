@@ -87,9 +87,9 @@ export default function RightSidebar({
             className="p-1.5 rounded-lg text-[#6e6e73] hover:text-[#1d1d1f] dark:text-slate-400 dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-slate-800 cursor-pointer transition-colors"
           >
             {collapsed ? (
-              <ChevronLeft className="w-4 h-4" />
-            ) : (
               <ChevronRight className="w-4 h-4" />
+            ) : (
+              <ChevronLeft className="w-4 h-4" />
             )}
           </button>
         )}
@@ -222,24 +222,24 @@ export default function RightSidebar({
 
   return (
     <>
-      {/* Desktop Sticky Right Sidebar */}
+      {/* Desktop Sticky Left Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 border-l border-black/[0.06] dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-13 h-[calc(100vh-3.25rem)] transition-[width] duration-200 ease-out z-30 ${
+        className={`hidden lg:flex flex-col shrink-0 border-r border-black/[0.06] dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-13 h-[calc(100vh-3.25rem)] transition-[width] duration-200 ease-out z-30 ${
           collapsed ? 'w-16' : 'w-56'
         }`}
       >
         {navContent(false)}
       </aside>
 
-      {/* Mobile / Tablet Right Slide-out Drawer */}
+      {/* Mobile / Tablet Left Slide-out Drawer */}
       {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex justify-end">
+        <div className="lg:hidden fixed inset-0 z-50 flex justify-start">
           <div
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="relative w-64 max-w-[85vw] h-full bg-white dark:bg-slate-900 border-l border-black/[0.08] dark:border-slate-800 shadow-2xl">
+          <aside className="relative w-64 max-w-[85vw] h-full bg-white dark:bg-slate-900 border-r border-black/[0.08] dark:border-slate-800 shadow-2xl">
             {navContent(true)}
           </aside>
         </div>

@@ -355,8 +355,26 @@ export default function App() {
         />
       )}
 
-      {/* Main Layout Row: Content + Collapsible Right Sidebar */}
+      {/* Main Layout Row: Collapsible Left Sidebar + Content */}
       <div className="flex-1 flex min-w-0">
+      {/* Collapsible Left Sidebar (hidden during full-screen exam) */}
+      {currentView !== 'active_test' && (
+        <RightSidebar
+          currentView={currentView}
+          onNavigate={setCurrentView}
+          onNavigateSection={handleNavigateSection}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={toggleSidebarCollapsed}
+          mobileOpen={mobileDrawerOpen}
+          onCloseMobile={() => setMobileDrawerOpen(false)}
+          currentUser={currentUser}
+          isAdmin={isAdmin}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onLogout={handleLogout}
+          streak={userStreak}
+        />
+      )}
+
       {/* Main Dynamic Viewport */}
       <main className="flex-1 min-w-0">
         {/* Subtle Breadcrumb Navigation on internal views */}
@@ -546,24 +564,6 @@ export default function App() {
           />
         )}
       </main>
-
-      {/* Collapsible Right Sidebar (hidden during full-screen exam) */}
-      {currentView !== 'active_test' && (
-        <RightSidebar
-          currentView={currentView}
-          onNavigate={setCurrentView}
-          onNavigateSection={handleNavigateSection}
-          collapsed={sidebarCollapsed}
-          onToggleCollapse={toggleSidebarCollapsed}
-          mobileOpen={mobileDrawerOpen}
-          onCloseMobile={() => setMobileDrawerOpen(false)}
-          currentUser={currentUser}
-          isAdmin={isAdmin}
-          onOpenAuth={() => setShowAuthModal(true)}
-          onLogout={handleLogout}
-          streak={userStreak}
-        />
-      )}
       </div>
 
       {/* Floating AI Doubt Assistant (hidden during active exam) */}

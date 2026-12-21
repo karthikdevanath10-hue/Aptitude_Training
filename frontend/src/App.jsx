@@ -33,10 +33,12 @@ export default function App() {
     }
   });
 
-  // Land on 'dashboard' when signed in, or 'home' when browsing logged out
-  const [currentView, setCurrentView] = useState(() =>
-    getAuthSession() ? 'dashboard' : 'home'
-  ); // 'home' | 'dashboard' | 'tests' | 'active_test' | 'result' | 'admin' | 'profile'
+  // Land on 'admin' for Admin, 'dashboard' for Student, or 'home' when logged out
+  const [currentView, setCurrentView] = useState(() => {
+    const session = getAuthSession();
+    if (!session) return 'home';
+    return session.role === 'admin' ? 'admin' : 'dashboard';
+  }); // 'home' | 'dashboard' | 'tests' | 'active_test' | 'result' | 'admin' | 'profile'
 
   const [activeTestAttempt, setActiveTestAttempt] = useState(null);
   const [lastResultData, setLastResultData] = useState(null);
@@ -207,7 +209,7 @@ export default function App() {
       }
     }
     setInitialProfileEdit(false);
-    setCurrentView('dashboard');
+    setCurrentView(user?.role === 'admin' ? 'admin' : 'dashboard');
   };
 
   const handleLogout = () => {

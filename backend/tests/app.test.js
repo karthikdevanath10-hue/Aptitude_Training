@@ -1,0 +1,114 @@
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+// Use an isolated temporary SQLite database so tests never touch real Supabase or data.db
+const testDbPath = path.join(os.tmpdir(), `aptitudex-test-${Date.now()}.db`);
+process.env.NODE_ENV = 'test';
+process.env.SQLITE_DB_PATH = testDbPath;
+
+const request = require('supertest');
+const app = require('../src/server');
+const { db } = require('../src/db');
+
+afterAll(() => {
+  try {
+    if (db) db.close();
+  } catch {
+    // ignore close errors
+  }
+  for (const suffix of ['', '-wal', '-shm']) {
+    const file = `${testDbPath}${suffix}`;
+    if (fs.existsSync(file)) {
+      fs.unlinkSync(file);
+    }
+  }
+});
+
+describe('AptitudeX Backend API', () => {
+  test('unknown route returns 404', async () => {
+    const res = await request(app).get('/this-does-not-exist');
+    expect(res.statusCode).toBe(404);
+  });
+
+  test('GET /api/health returns UP', async () => {
+    const res = await request(app).get('/api/health');
+    expect(res.statusCode).toBe(200);
+    expect(res.body.status).toBe('UP');
+  });
+
+  test('POST /api/user/signup rejects empty form', async () => {
+    const res = await request(app).post('/api/user/signup').send({});
+    expect(res.statusCode).toBe(400);
+    expect(res.body.error).toBeTruthy();
+  });
+
+  test('signup, login with correct password, and reject wrong password', async () => {
+    const email = `test.student.${Date.now()}@example.com`;
+    const signupRes = await request(app).post('/api/user/signup').send({
+      full_name: 'Test Student',
+      email,
+      password: 'secret123',
+    });
+    expect(signupRes.statusCode).toBe(201);
+    expect(signupRes.body.user.email).toBe(email);
+
+    const okLogin = await request(app).post('/api/user/login').send({
+      email,
+      password: 'secret123',
+    });
+    expect(okLogin.statusCode).toBe(200);
+    expect(okLogin.body.success).toBe(true);
+
+    const badLogin = await request(app).post('/api/user/login').send({
+      email,
+      password: 'wrong-password',
+    });
+    expect(badLogin.statusCode).toBe(401);
+  });
+
+  test('GET /api/tests and GET /api/questions return seeded records', async () => {
+    const [testsRes, questionsRes] = await Promise.all([
+      request(app).get('/api/tests'),
+      request(app).get('/api/questions'),
+    ]);
+    expect(testsRes.statusCode).toBe(200);
+    expect(Array.isArray(testsRes.body)).toBe(true);
+    expect(testsRes.body.length).toBeGreaterThan(0);
+
+    expect(questionsRes.statusCode).toBe(200);
+    expect(Array.isArray(questionsRes.body)).toBe(true);
+    expect(questionsRes.body.length).toBeGreaterThan(0);
+  });
+
+  test('start test hides answer keys and submit grades responses', async () => {
+    const testsRes = await request(app).get('/api/tests');
+    const firstTestId = testsRes.body[0].id;
+
+    const startRes = await request(app)
+      .post(`/api/tests/${firstTestId}/start`)
+      .send({ userId: 'demo-student-id' });
+    expect(startRes.statusCode).toBe(200);
+    expect(startRes.body.attempt_id).toBeTruthy();
+    expect(startRes.body.questions.length).toBeGreaterThan(0);
+    expect(startRes.body.questions[0].correct_option_id).toBeUndefined();
+
+    const submitRes = await request(app)
+      .post(`/api/tests/attempt/${startRes.body.attempt_id}/submit`)
+      .send({
+        responses: startRes.body.questions.map((q) => ({
+          question_id: q.id,
+          selected_option_id: 'A',
+          time_spent_seconds: 5,
+        })),
+      });
+    expect(submitRes.statusCode).toBe(200);
+    expect(submitRes.body.status).toBe('SUBMITTED');
+    expect(typeof submitRes.body.total_score).toBe('number');
+  });
+
+  test('POST /api/questions/bulk-upload rejects missing file', async () => {
+    const res = await request(app).post('/api/questions/bulk-upload');
+    expect(res.statusCode).toBe(400);
+  });
+});

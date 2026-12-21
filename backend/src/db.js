@@ -5,7 +5,7 @@ let Database;
 let db;
 try {
   Database = require('better-sqlite3');
-  const dbPath = path.join(__dirname, '..', 'data.db');
+  const dbPath = process.env.SQLITE_DB_PATH || path.join(__dirname, '..', 'data.db');
   db = new Database(dbPath);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');

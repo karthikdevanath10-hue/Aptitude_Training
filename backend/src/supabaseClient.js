@@ -8,7 +8,12 @@ const supabaseKey = (
 ).trim();
 
 let supabase = null;
-if (supabaseUrl && supabaseKey && !supabaseUrl.includes('your-project-id')) {
+if (
+  process.env.NODE_ENV !== 'test' &&
+  supabaseUrl &&
+  supabaseKey &&
+  !supabaseUrl.includes('your-project-id')
+) {
   supabase = createClient(supabaseUrl, supabaseKey, {
     auth: { persistSession: false },
   });

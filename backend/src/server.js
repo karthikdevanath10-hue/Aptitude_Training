@@ -63,7 +63,7 @@ app.use('/api/tests', testsRouter);
 app.use('/api/analytics', analyticsRouter);
 app.use('/api/user', userRouter);
 
-if (process.env.NODE_ENV !== 'production' || require.main === module) {
+if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`===============================================`);
     console.log(`🚀 AptitudeX Backend running on http://localhost:${PORT}`);

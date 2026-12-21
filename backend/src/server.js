@@ -31,11 +31,14 @@ app.use((req, res, next) => {
 });
 
 // Lightweight in-memory rate limiter (skipped in test environment)
+// Supports custom keyFn so campus NAT Wi-Fi labs sharing one IP don't lock out unrelated students.
 const rateLimitBuckets = new Map();
-function createRateLimiter({ windowMs, max }) {
+function createRateLimiter({ windowMs, max, keyFn }) {
   return (req, res, next) => {
     if (process.env.NODE_ENV === 'test') return next();
-    const key = `${req.ip || 'unknown'}:${req.baseUrl || req.path.split('/').slice(0, 3).join('/')}`;
+    const key = keyFn
+      ? keyFn(req)
+      : `${req.ip || 'unknown'}:${req.baseUrl || req.path.split('/').slice(0, 3).join('/')}`;
     const now = Date.now();
     const bucket = rateLimitBuckets.get(key);
     if (!bucket || now - bucket.start > windowMs) {
@@ -52,13 +55,41 @@ function createRateLimiter({ windowMs, max }) {
   };
 }
 
+// Structured slow-request logger (never logs passwords, tokens, or answers)
+app.use((req, res, next) => {
+  const start = Date.now();
+  res.on('finish', () => {
+    const ms = Date.now() - start;
+    if (ms > 1000 && process.env.NODE_ENV !== 'test') {
+      console.warn(`[SlowAPI] ${req.method} ${req.path} -> ${res.statusCode} (${ms}ms)`);
+    }
+  });
+  next();
+});
+
 // Middleware
 app.use(cors());
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
-app.use('/api/user/login', createRateLimiter({ windowMs: 60 * 1000, max: 30 }));
-app.use('/api/user/signup', createRateLimiter({ windowMs: 60 * 1000, max: 20 }));
-app.use('/api/', createRateLimiter({ windowMs: 60 * 1000, max: 300 }));
+app.use(
+  '/api/user/login',
+  createRateLimiter({
+    windowMs: 60 * 1000,
+    max: 30,
+    keyFn: (req) =>
+      `login:${req.ip || 'unknown'}:${String(req.body?.email || '').toLowerCase().trim()}`,
+  })
+);
+app.use(
+  '/api/user/signup',
+  createRateLimiter({
+    windowMs: 60 * 1000,
+    max: 25,
+    keyFn: (req) =>
+      `signup:${req.ip || 'unknown'}:${String(req.body?.email || '').toLowerCase().trim()}`,
+  })
+);
+app.use('/api/', createRateLimiter({ windowMs: 60 * 1000, max: 600 }));
 
 // CSV Template download route for bulk question uploads
 app.get('/api/questions/template/csv', (req, res) => {
@@ -69,13 +100,34 @@ app.get('/api/questions/template/csv', (req, res) => {
   res.send(csvHeader + csvSample);
 });
 
-// Health check
-app.get('/api/health', (req, res) => {
+// Health check with lightweight database reachability check
+app.get('/api/health', async (req, res) => {
   const { db } = require('./db');
-  res.json({
-    status: 'UP',
-    database: supabase ? 'Supabase (Active)' : db ? 'SQLite (Active)' : 'Client Fallback / Serverless Mode',
-    message: 'AptitudeX Backend API is running',
+  let dbHealthy = true;
+  if (supabase) {
+    try {
+      const { error } = await supabase.from('categories').select('id').limit(1);
+      if (error) dbHealthy = false;
+    } catch {
+      dbHealthy = false;
+    }
+  } else if (!db) {
+    dbHealthy = false;
+  }
+
+  const status = dbHealthy ? 'UP' : 'DEGRADED';
+  res.status(dbHealthy ? 200 : 503).json({
+    status,
+    database: supabase
+      ? dbHealthy
+        ? 'Supabase (Active)'
+        : 'Supabase (Degraded)'
+      : db
+      ? 'SQLite (Active)'
+      : 'Client Fallback / Serverless Mode',
+    message: dbHealthy
+      ? 'AptitudeX Backend API is running'
+      : 'Database temporarily unavailable; frontend shell remains online',
     security: {
       headers: true,
       rateLimiting: process.env.NODE_ENV !== 'test',

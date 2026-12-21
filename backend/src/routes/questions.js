@@ -5,19 +5,42 @@ const { supabase } = require('../supabaseClient');
 const { v4: uuidv4 } = require('uuid');
 const multer = require('multer');
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const csv = require('csv-parser');
 
-const upload = multer({ dest: 'uploads/' });
+const upload = multer({
+  dest: os.tmpdir(),
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB max
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (ext === '.csv' || ext === '.json') return cb(null, true);
+    return cb(new Error('Only .csv and .json files are allowed.'));
+  },
+});
+
+// Lightweight 30s in-memory cache for read-heavy question bank & taxonomy
+let metaCache = { data: null, ts: 0 };
+let questionsCache = { data: null, ts: 0 };
+const READ_CACHE_TTL_MS = 30 * 1000;
+
+function invalidateQuestionCaches() {
+  metaCache = { data: null, ts: 0 };
+  questionsCache = { data: null, ts: 0 };
+}
 
 // GET all categories & subtopics
 router.get('/meta/categories', async (req, res) => {
+  if (metaCache.data && Date.now() - metaCache.ts < READ_CACHE_TTL_MS) {
+    return res.json(metaCache.data);
+  }
   if (supabase) {
     try {
       const [{ data: categories, error: cErr }, { data: subTopics, error: sErr }, { data: companies, error: coErr }] =
         await Promise.all([
-          supabase.from('categories').select('*').order('name', { ascending: true }),
-          supabase.from('sub_topics').select('*').order('name', { ascending: true }),
-          supabase.from('company_tags').select('*').order('name', { ascending: true }),
+          supabase.from('categories').select('id, name, slug').order('name', { ascending: true }),
+          supabase.from('sub_topics').select('id, category_id, name, slug').order('name', { ascending: true }),
+          supabase.from('company_tags').select('id, name, slug').order('name', { ascending: true }),
         ]);
       if (cErr) throw cErr;
       if (sErr) throw sErr;
@@ -27,7 +50,9 @@ router.get('/meta/categories', async (req, res) => {
         ...cat,
         subTopics: (subTopics || []).filter((st) => st.category_id === cat.id),
       }));
-      return res.json({ categories: formatted, companies: companies || [] });
+      const payload = { categories: formatted, companies: companies || [] };
+      metaCache = { data: payload, ts: Date.now() };
+      return res.json(payload);
     } catch (err) {
       return res.status(500).json({ error: 'Failed to load categories: ' + err.message });
     }
@@ -44,43 +69,56 @@ router.get('/meta/categories', async (req, res) => {
   res.json({ categories: formatted, companies });
 });
 
-// GET questions with filters (category, subtopic, difficulty, company, search)
+// GET questions with filters (category, subtopic, difficulty, company, search, optional limit/offset)
 router.get('/', async (req, res) => {
-  const { categoryId, subTopicId, difficulty, companyId, search } = req.query;
+  const { categoryId, subTopicId, difficulty, companyId, search, limit, offset } = req.query;
 
   if (supabase) {
     try {
-      const [{ data: qRows, error: qErr }, { data: stRows }, { data: catRows }, { data: qcRows }, { data: coRows }] =
-        await Promise.all([
-          supabase.from('questions').select('*').order('created_at', { ascending: false }),
-          supabase.from('sub_topics').select('*'),
-          supabase.from('categories').select('*'),
-          supabase.from('question_companies').select('*'),
-          supabase.from('company_tags').select('*'),
-        ]);
-      if (qErr) throw qErr;
+      let baseList = questionsCache.data;
+      if (!baseList || Date.now() - questionsCache.ts >= READ_CACHE_TTL_MS) {
+        const [{ data: qRows, error: qErr }, { data: stRows }, { data: catRows }, { data: qcRows }, { data: coRows }] =
+          await Promise.all([
+            supabase
+              .from('questions')
+              .select('id, sub_topic_id, prompt, difficulty, options, correct_option_id, explanation, is_active, created_at')
+              .order('created_at', { ascending: false }),
+            supabase.from('sub_topics').select('id, name, category_id'),
+            supabase.from('categories').select('id, name'),
+            supabase.from('question_companies').select('question_id, company_id'),
+            supabase.from('company_tags').select('id, name'),
+          ]);
+        if (qErr) throw qErr;
 
-      const stMap = new Map((stRows || []).map((s) => [s.id, s]));
-      const catMap = new Map((catRows || []).map((c) => [c.id, c]));
-      const coMap = new Map((coRows || []).map((c) => [c.id, c]));
+        const stMap = new Map((stRows || []).map((s) => [s.id, s]));
+        const catMap = new Map((catRows || []).map((c) => [c.id, c]));
+        const coMap = new Map((coRows || []).map((c) => [c.id, c]));
+        // O(Q + QC) indexed Map instead of O(Q * QC) nested filter
+        const qcMap = new Map();
+        (qcRows || []).forEach((l) => {
+          if (!qcMap.has(l.question_id)) qcMap.set(l.question_id, []);
+          qcMap.get(l.question_id).push(l.company_id);
+        });
 
-      let formatted = (qRows || []).map((q) => {
-        const st = stMap.get(q.sub_topic_id) || {};
-        const cat = catMap.get(st.category_id) || {};
-        const links = (qcRows || []).filter((l) => l.question_id === q.id);
-        const company_ids = links.map((l) => l.company_id);
-        const companies = links.map((l) => coMap.get(l.company_id)?.name).filter(Boolean);
-        return {
-          ...q,
-          options: typeof q.options === 'string' ? JSON.parse(q.options) : q.options,
-          sub_topic_name: st.name || 'General',
-          category_name: cat.name || 'General',
-          category_id: cat.id || null,
-          company_ids,
-          companies,
-        };
-      });
+        baseList = (qRows || []).map((q) => {
+          const st = stMap.get(q.sub_topic_id) || {};
+          const cat = catMap.get(st.category_id) || {};
+          const company_ids = qcMap.get(q.id) || [];
+          const companies = company_ids.map((cid) => coMap.get(cid)?.name).filter(Boolean);
+          return {
+            ...q,
+            options: typeof q.options === 'string' ? JSON.parse(q.options) : q.options,
+            sub_topic_name: st.name || 'General',
+            category_name: cat.name || 'General',
+            category_id: cat.id || null,
+            company_ids,
+            companies,
+          };
+        });
+        questionsCache = { data: baseList, ts: Date.now() };
+      }
 
+      let formatted = baseList;
       if (categoryId) formatted = formatted.filter((q) => String(q.category_id) === String(categoryId));
       if (subTopicId) formatted = formatted.filter((q) => String(q.sub_topic_id) === String(subTopicId));
       if (difficulty) formatted = formatted.filter((q) => String(q.difficulty) === String(difficulty));
@@ -88,6 +126,12 @@ router.get('/', async (req, res) => {
       if (search) {
         const s = search.toLowerCase();
         formatted = formatted.filter((q) => (q.prompt || '').toLowerCase().includes(s));
+      }
+
+      if (limit !== undefined) {
+        const start = Math.max(0, parseInt(offset || '0', 10) || 0);
+        const take = Math.min(200, Math.max(1, parseInt(limit, 10) || 50));
+        formatted = formatted.slice(start, start + take);
       }
 
       return res.json(formatted);
@@ -422,6 +466,7 @@ router.post('/bulk-upload', upload.single('file'), async (req, res) => {
     });
 
     const count = insertTransaction(questionsToAdd);
+    invalidateQuestionCaches();
     fs.unlinkSync(filePath); // Cleanup upload file
 
     res.json({ success: true, count, message: `Successfully imported ${count} questions!` });

@@ -1,8 +1,40 @@
 /**
  * Generates campus-placement aptitude questions using either:
- * 1. Live Gemini API (if apiKey is provided), or
+ * 1. Live Gemini API (if apiKey is provided, protected by timeout + circuit breaker), or
  * 2. Built-in parameterized aptitude problem generator (works offline / zero-cost).
  */
+
+const geminiCircuit = {
+  failures: 0,
+  openUntil: 0,
+};
+
+function isGeminiCircuitOpen() {
+  return Date.now() < geminiCircuit.openUntil;
+}
+
+function recordGeminiSuccess() {
+  geminiCircuit.failures = 0;
+  geminiCircuit.openUntil = 0;
+}
+
+function recordGeminiFailure() {
+  geminiCircuit.failures += 1;
+  if (geminiCircuit.failures >= 2) {
+    // Open circuit for 60s so repeated timeouts never stall the app
+    geminiCircuit.openUntil = Date.now() + 60 * 1000;
+  }
+}
+
+async function fetchGeminiWithTimeout(url, options, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function randInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -180,55 +212,62 @@ export async function generateQuestionsWithAI({
   const cleanKey = apiKey.trim();
   const safeCount = Math.min(5, Math.max(1, Number(count) || 3));
 
-  if (cleanKey) {
+  if (cleanKey && !isGeminiCircuitOpen()) {
     const diffLabel = difficulty === 1 ? 'Easy' : difficulty === 2 ? 'Medium' : 'Hard';
     const promptText = `Generate ${safeCount} multiple-choice campus placement aptitude questions for the topic "${subTopicName}" at "${diffLabel}" difficulty.${
       focusHint ? ` Focus: ${focusHint}.` : ''
     } Return ONLY a valid JSON array where each object has: prompt (string), options (array of 4 objects with id "A"|"B"|"C"|"D" and text string), correct_option_id ("A"|"B"|"C"|"D"), and explanation (string).`;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
-        cleanKey
-      )}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: promptText }] }],
-          generationConfig: { responseMimeType: 'application/json' },
-        }),
+    try {
+      const res = await fetchGeminiWithTimeout(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
+          cleanKey
+        )}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: promptText }] }],
+            generationConfig: { responseMimeType: 'application/json' },
+          }),
+        }
+      );
+
+      if (!res.ok) {
+        recordGeminiFailure();
+        throw new Error('Gemini API unavailable; using built-in generator.');
       }
-    );
 
-    if (!res.ok) {
-      const errBody = await res.json().catch(() => ({}));
-      throw new Error(errBody?.error?.message || 'Gemini API request failed.');
+      const data = await res.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+      const parsed = JSON.parse(rawText);
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        recordGeminiFailure();
+        throw new Error('AI returned an empty question list.');
+      }
+
+      recordGeminiSuccess();
+      return parsed.slice(0, safeCount).map((q) => ({
+        sub_topic_id: subTopicId,
+        difficulty: Number(difficulty) || 1,
+        prompt: q.prompt || '',
+        options: Array.isArray(q.options) && q.options.length === 4
+          ? q.options
+          : [
+              { id: 'A', text: 'Option A' },
+              { id: 'B', text: 'Option B' },
+              { id: 'C', text: 'Option C' },
+              { id: 'D', text: 'Option D' },
+            ],
+        correct_option_id: ['A', 'B', 'C', 'D'].includes(q.correct_option_id)
+          ? q.correct_option_id
+          : 'A',
+        explanation: q.explanation || '',
+      }));
+    } catch {
+      recordGeminiFailure();
+      // Fall through cleanly to offline generator so unrelated flows never break
     }
-
-    const data = await res.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
-    const parsed = JSON.parse(rawText);
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      throw new Error('AI returned an empty question list.');
-    }
-
-    return parsed.slice(0, safeCount).map((q) => ({
-      sub_topic_id: subTopicId,
-      difficulty: Number(difficulty) || 1,
-      prompt: q.prompt || '',
-      options: Array.isArray(q.options) && q.options.length === 4
-        ? q.options
-        : [
-            { id: 'A', text: 'Option A' },
-            { id: 'B', text: 'Option B' },
-            { id: 'C', text: 'Option C' },
-            { id: 'D', text: 'Option D' },
-          ],
-      correct_option_id: ['A', 'B', 'C', 'D'].includes(q.correct_option_id)
-        ? q.correct_option_id
-        : 'A',
-      explanation: q.explanation || '',
-    }));
   }
 
   // Built-in instant generator fallback (no API key required)

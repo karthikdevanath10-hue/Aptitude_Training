@@ -32,7 +32,7 @@ export default function Navbar({
       onNavigateSection(sectionId);
       return;
     }
-    if (!currentUser && (target === 'dashboard' || target === 'tests' || target === 'profile')) {
+    if (!currentUser && (target === 'dashboard' || target === 'tests' || target === 'profile' || target === 'revision')) {
       onOpenAuth();
       return;
     }
@@ -73,6 +73,22 @@ export default function Navbar({
             Home
           </button>
 
+          <button
+            type="button"
+            onClick={() => handleNavClick('learn')}
+            className={linkClass(currentView === 'learn')}
+          >
+            Learn
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleNavClick('practice')}
+            className={linkClass(currentView === 'practice')}
+          >
+            Practice
+          </button>
+
           {currentUser && (
             <button
               type="button"
@@ -90,6 +106,16 @@ export default function Navbar({
           >
             Mock Exams
           </button>
+
+          {currentUser && (
+            <button
+              type="button"
+              onClick={() => handleNavClick('revision')}
+              className={linkClass(currentView === 'revision')}
+            >
+              Revision
+            </button>
+          )}
 
           <button
             type="button"
@@ -205,6 +231,20 @@ export default function Navbar({
           >
             Home
           </button>
+          <button
+            type="button"
+            onClick={() => handleNavClick('learn')}
+            className="w-full text-left px-3 py-2 rounded-xl text-sm font-medium text-[#1d1d1f] dark:text-slate-200 hover:bg-black/[0.04] cursor-pointer"
+          >
+            Learn
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNavClick('practice')}
+            className="w-full text-left px-3 py-2 rounded-xl text-sm font-medium text-[#1d1d1f] dark:text-slate-200 hover:bg-black/[0.04] cursor-pointer"
+          >
+            Practice
+          </button>
           {currentUser && (
             <button
               type="button"
@@ -221,6 +261,15 @@ export default function Navbar({
           >
             Mock Exams
           </button>
+          {currentUser && (
+            <button
+              type="button"
+              onClick={() => handleNavClick('revision')}
+              className="w-full text-left px-3 py-2 rounded-xl text-sm font-medium text-[#1d1d1f] dark:text-slate-200 hover:bg-black/[0.04] cursor-pointer"
+            >
+              Revision
+            </button>
+          )}
           <button
             type="button"
             onClick={() => handleNavClick('home', 'about')}

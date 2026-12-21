@@ -6,15 +6,24 @@ import {
   Building2,
   Calculator,
   CheckCircle2,
+  HelpCircle,
   Mail,
   MapPin,
   MessageSquareText,
   Phone,
+  Search,
   Send,
   ShieldCheck,
   Target,
+  X,
   Zap,
 } from 'lucide-react';
+import {
+  COMPANY_GUIDES,
+  FAQ_ITEMS,
+  LEGAL_DOCS,
+  LESSONS_CATALOG,
+} from '../data/learningContent';
 
 export default function HomeView({
   currentUser,
@@ -28,6 +37,9 @@ export default function HomeView({
     message: '',
   });
   const [contactSent, setContactSent] = useState(false);
+  const [globalSearch, setGlobalSearch] = useState('');
+  const [activeCompany, setActiveCompany] = useState(null);
+  const [activeLegal, setActiveLegal] = useState(null);
 
   const quickShelf = [
     { id: 'quant', label: 'Quantitative', icon: Calculator },
@@ -77,16 +89,27 @@ export default function HomeView({
   ];
 
   const handleAction = (isSprint = false) => {
-    if (!currentUser) {
-      onOpenAuth();
+    if (isSprint) {
+      onNavigateView('practice');
       return;
     }
-    if (isSprint) {
-      onStartQuickTest(null);
-    } else {
-      onNavigateView('tests');
+    if (!currentUser) {
+      onNavigateView('learn');
+      return;
     }
+    onNavigateView('tests');
   };
+
+  const searchResults = globalSearch.trim()
+    ? [
+        ...LESSONS_CATALOG.filter((l) =>
+          `${l.title} ${l.topic} ${l.category}`.toLowerCase().includes(globalSearch.toLowerCase())
+        ).map((l) => ({ type: 'Lesson', label: l.title, view: 'learn' })),
+        ...COMPANY_GUIDES.filter((c) =>
+          `${c.name} ${c.pattern}`.toLowerCase().includes(globalSearch.toLowerCase())
+        ).map((c) => ({ type: 'Company', label: c.name, company: c })),
+      ].slice(0, 6)
+    : [];
 
   const handleContactSubmit = (e) => {
     e.preventDefault();
@@ -127,6 +150,37 @@ export default function HomeView({
               Try a 10-question quick sprint &rsaquo;
             </button>
           </div>
+        </div>
+
+        {/* Global Search Bar */}
+        <div className="mt-7 max-w-xl relative">
+          <Search className="w-4 h-4 text-[#86868b] absolute left-4 top-3" />
+          <input
+            type="text"
+            value={globalSearch}
+            onChange={(e) => setGlobalSearch(e.target.value)}
+            placeholder="Search topics, lessons, formulas, or companies (e.g. Time & Work, TCS)..."
+            className="w-full pl-11 pr-4 py-2.5 bg-white dark:bg-slate-900 border border-black/[0.06] dark:border-slate-800 rounded-full text-xs sm:text-sm text-[#1d1d1f] dark:text-white placeholder-[#86868b] focus:outline-none focus:border-[#0071e3] shadow-2xs"
+          />
+          {searchResults.length > 0 && (
+            <div className="mt-2 bg-white dark:bg-slate-900 border border-black/[0.08] dark:border-slate-800 rounded-2xl shadow-xl p-2 space-y-1">
+              {searchResults.map((res, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    setGlobalSearch('');
+                    if (res.company) setActiveCompany(res.company);
+                    else onNavigateView(res.view);
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-[#f5f5f7] dark:hover:bg-slate-800 text-xs flex items-center justify-between cursor-pointer"
+                >
+                  <span className="font-semibold text-[#1d1d1f] dark:text-white">{res.label}</span>
+                  <span className="text-[10px] font-bold text-[#0071e3] uppercase">{res.type}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Horizontal Minimal Category Shelf (Apple Store product strip style) */}
@@ -243,6 +297,50 @@ export default function HomeView({
             <p className="text-sm text-[#6e6e73] dark:text-slate-400 leading-relaxed">
               Every question is calibrated across Easy, Medium, and Hard difficulty levels, tagged to top recruiters (TCS, Infosys, Wipro, Accenture, Amazon), and paired with step-by-step explanations.
             </p>
+          </div>
+        </div>
+      </section>
+
+      {/* COMPANY-WISE HIRING GUIDES & FAQ */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+        <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+          <span className="text-[#1d1d1f] dark:text-white">Company patterns. </span>
+          <span className="text-[#6e6e73] dark:text-slate-400 font-semibold">
+            Syllabus, rounds &amp; preparation guides.
+          </span>
+        </h2>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+          {COMPANY_GUIDES.map((comp) => (
+            <button
+              key={comp.id}
+              type="button"
+              onClick={() => setActiveCompany(comp)}
+              className="card-live text-left bg-white dark:bg-slate-900 border border-black/[0.05] dark:border-slate-800 rounded-2xl p-4 space-y-1.5 cursor-pointer"
+            >
+              <div className="text-sm font-bold text-[#1d1d1f] dark:text-white">{comp.name}</div>
+              <div className="text-[11px] text-[#6e6e73] dark:text-slate-400 line-clamp-2">
+                {comp.duration} &bull; {comp.rounds.length} rounds
+              </div>
+              <div className="text-[11px] font-semibold text-[#0071e3] pt-1">View Guide &rsaquo;</div>
+            </button>
+          ))}
+        </div>
+
+        <div className="pt-6 space-y-4">
+          <h3 className="text-lg font-bold text-[#1d1d1f] dark:text-white flex items-center gap-2">
+            <HelpCircle className="w-4 h-4 text-[#0071e3]" /> Frequently Asked Questions
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {FAQ_ITEMS.map((item, idx) => (
+              <div
+                key={idx}
+                className="bg-white dark:bg-slate-900 border border-black/[0.05] dark:border-slate-800 rounded-2xl p-5 space-y-1.5"
+              >
+                <div className="text-xs sm:text-sm font-bold text-[#1d1d1f] dark:text-white">{item.q}</div>
+                <div className="text-xs text-[#6e6e73] dark:text-slate-400 leading-relaxed">{item.a}</div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -364,6 +462,79 @@ export default function HomeView({
           </div>
         </div>
       </section>
+      {/* Legal Quick Links */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 flex flex-wrap items-center justify-center gap-4 text-[11px] text-[#6e6e73]">
+        {Object.entries(LEGAL_DOCS).map(([key, doc]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setActiveLegal(doc)}
+            className="hover:text-[#1d1d1f] dark:hover:text-white underline cursor-pointer"
+          >
+            {doc.title}
+          </button>
+        ))}
+      </div>
+
+      {/* Company Guide Modal */}
+      {activeCompany && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-black/[0.08] dark:border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-[#1d1d1f] dark:text-white">
+                {activeCompany.name} Hiring Guide
+              </h3>
+              <button
+                type="button"
+                onClick={() => setActiveCompany(null)}
+                className="p-1.5 rounded-full hover:bg-black/[0.05] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="text-xs space-y-2 text-[#6e6e73] dark:text-slate-300">
+              <p><strong>Pattern:</strong> {activeCompany.pattern}</p>
+              <p><strong>Duration:</strong> {activeCompany.duration}</p>
+              <p><strong>Marking:</strong> {activeCompany.marking}</p>
+              <p><strong>Rounds:</strong> {activeCompany.rounds.join(' → ')}</p>
+              <p><strong>High-Yield Topics:</strong> {activeCompany.focusTopics.join(', ')}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveCompany(null);
+                onNavigateView('practice');
+              }}
+              className="w-full py-2.5 rounded-full bg-[#0071e3] text-white text-xs font-semibold cursor-pointer"
+            >
+              Practice {activeCompany.name} Topics
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Legal Modal */}
+      {activeLegal && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-black/[0.08] dark:border-slate-800 rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#1d1d1f] dark:text-white">
+                {activeLegal.title}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setActiveLegal(null)}
+                className="p-1.5 rounded-full hover:bg-black/[0.05] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-[#6e6e73] dark:text-slate-300 leading-relaxed">
+              {activeLegal.body}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

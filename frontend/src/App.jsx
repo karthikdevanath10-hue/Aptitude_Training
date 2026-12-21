@@ -2,6 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { UserCheck, X, ArrowRight } from 'lucide-react';
 import Navbar from './components/Navbar';
 import HomeView from './components/HomeView';
+import LearnHub from './components/LearnHub';
+import PracticeHub from './components/PracticeHub';
+import RevisionHub from './components/RevisionHub';
+import DoubtAssistant from './components/DoubtAssistant';
 import Dashboard from './components/Dashboard';
 import TestList from './components/TestList';
 import TestEngine from './components/TestEngine';
@@ -42,6 +46,7 @@ export default function App() {
 
   const [activeTestAttempt, setActiveTestAttempt] = useState(null);
   const [lastResultData, setLastResultData] = useState(null);
+  const [practiceCategory, setPracticeCategory] = useState('');
   const [userStreak, setUserStreak] = useState(() => currentUser?.current_streak || 0);
   const [candidateName, setCandidateName] = useState(
     () => currentUser?.full_name || 'Candidate'
@@ -282,6 +287,28 @@ export default function App() {
           />
         )}
 
+        {currentView === 'learn' && (
+          <LearnHub
+            userId={currentUser?.id}
+            onStartTopicPractice={(catName) => {
+              setPracticeCategory(catName || '');
+              setCurrentView('practice');
+            }}
+          />
+        )}
+
+        {currentView === 'practice' && (
+          <PracticeHub
+            userId={currentUser?.id}
+            initialCategory={practiceCategory}
+            onOpenLearn={() => setCurrentView('learn')}
+          />
+        )}
+
+        {currentView === 'revision' && currentUser && (
+          <RevisionHub userId={currentUser?.id} />
+        )}
+
         {currentView === 'dashboard' && needsProfileCompletion && (
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 text-sm">
@@ -376,6 +403,11 @@ export default function App() {
           />
         )}
       </main>
+
+      {/* Floating AI Doubt Assistant (hidden during active exam) */}
+      {currentView !== 'active_test' && (
+        <DoubtAssistant userId={currentUser?.id} />
+      )}
 
       {/* Clean Apple-Style Footer */}
       {currentView !== 'active_test' && (

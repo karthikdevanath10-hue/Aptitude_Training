@@ -69,19 +69,27 @@ export default function TestList({ onStartTest }) {
       {/* Header + Search */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider mb-1">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#0071e3] uppercase tracking-wider mb-1">
             <BookOpen className="w-3.5 h-3.5" />
-            <span>Assessment Hub</span>
+            <span>Mock Exams &amp; Test Series</span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
-            Campus Recruitment Mock Exams
+          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#1d1d1f] dark:text-white">
+            Placement &amp; Competitive Mock Exams
           </h2>
-          <p className="text-zinc-500 dark:text-zinc-400 text-xs sm:text-sm mt-1">
-            Timed drills calibrated to tier-1 hiring patterns with official +1.0 / -0.25 grading.
+          <p className="text-[#6e6e73] dark:text-slate-400 text-xs sm:text-sm mt-1">
+            Timed drills calibrated to TCS, Infosys, Wipro, Accenture, Amazon, CAT, SSC &amp; Banking patterns.
           </p>
         </div>
 
-        <div className="relative w-full md:w-72">
+        <div className="flex items-center gap-2 w-full md:w-auto">
+          <button
+            type="button"
+            onClick={() => onStartTest(null)}
+            className="shrink-0 px-4 py-2 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-xs font-semibold cursor-pointer"
+          >
+            + Custom Quick Test
+          </button>
+          <div className="relative flex-1 md:w-64">
           <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-2.5" />
           <input
             type="text"
@@ -100,6 +108,7 @@ export default function TestList({ onStartTest }) {
               <X className="w-4 h-4" />
             </button>
           )}
+          </div>
         </div>
       </div>
 

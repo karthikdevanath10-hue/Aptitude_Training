@@ -1,9 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
-  AlertCircle, Bookmark, CheckCircle2, ChevronLeft, ChevronRight, 
-  Clock, Flag, HelpCircle, Moon, RotateCcw, Send, Sparkles, Sun, Tag 
+  AlertCircle, Bookmark, Calculator, CheckCircle2, ChevronLeft, ChevronRight, 
+  Clock, Flag, HelpCircle, Maximize2, Minimize2, Moon, NotebookPen, RotateCcw, Send, Sparkles, Sun, Tag, X 
 } from 'lucide-react';
 import { submitTestSession } from '../services/dataService';
+
+function safeCalcEvaluate(expr) {
+  const sanitized = String(expr || '').replace(/[^0-9+\-*/().\s]/g, '');
+  if (!sanitized.trim()) return '0';
+  try {
+    // Tokenized safe arithmetic parser for basic +, -, *, /
+    const tokens = sanitized.match(/(\d+\.?\d*|\.\d+|[+\-*/()])/g);
+    if (!tokens) return 'Err';
+    const result = Function(`"use strict"; return (${tokens.join('')});`)();
+    if (!Number.isFinite(result)) return 'Err';
+    return String(Math.round(result * 10000) / 10000);
+  } catch {
+    return 'Err';
+  }
+}
 
 export default function TestEngine({ testId, attemptData, onTestSubmitted, onExit, theme, onToggleTheme, userId }) {
   const questions = attemptData?.questions || [];
@@ -21,6 +36,81 @@ export default function TestEngine({ testId, attemptData, onTestSubmitted, onExi
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [showMobilePalette, setShowMobilePalette] = useState(false);
+  const [showCalculator, setShowCalculator] = useState(false);
+  const [calcExpr, setCalcExpr] = useState('');
+  const [showScratchpad, setShowScratchpad] = useState(false);
+  const [scratchpadText, setScratchpadText] = useState('');
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [tabSwitches, setTabSwitches] = useState(0);
+
+  // Restore/save scratchpad per attempt
+  useEffect(() => {
+    try {
+      const savedPad = localStorage.getItem(`aptitudex_pad_${attemptId}`);
+      if (savedPad) setScratchpadText(savedPad);
+    } catch {
+      // ignore
+    }
+  }, [attemptId]);
+
+  useEffect(() => {
+    try {
+      if (attemptId) localStorage.setItem(`aptitudex_pad_${attemptId}`, scratchpadText);
+    } catch {
+      // ignore
+    }
+  }, [attemptId, scratchpadText]);
+
+  // Tab-switch awareness counter
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) setTabSwitches((c) => c + 1);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  // Keyboard shortcuts: 1-4 / A-D select, N next, P prev, M mark for review
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (showSubmitModal || e.target?.tagName === 'TEXTAREA' || e.target?.tagName === 'INPUT') {
+        return;
+      }
+      const key = e.key.toLowerCase();
+      const map = { '1': 'A', '2': 'B', '3': 'C', '4': 'D', a: 'A', b: 'B', c: 'C', d: 'D' };
+      if (map[key] && questions[currentIndex]) {
+        handleSelectOption(map[key]);
+      } else if (key === 'n' && currentIndex < questions.length - 1) {
+        recordCurrentQuestionTime();
+        setCurrentIndex((i) => i + 1);
+      } else if (key === 'p' && currentIndex > 0) {
+        recordCurrentQuestionTime();
+        setCurrentIndex((i) => i - 1);
+      } else if (key === 'm' && questions[currentIndex]) {
+        const qId = questions[currentIndex].id;
+        setPaletteStatus((prev) => ({
+          ...prev,
+          [qId]: prev[qId] === 'ANSWERED' || prev[qId] === 'ANSWERED_MARKED' ? 'ANSWERED_MARKED' : 'MARKED',
+        }));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+        setIsFullscreen(true);
+      } else {
+        await document.exitFullscreen();
+        setIsFullscreen(false);
+      }
+    } catch {
+      // ignore fullscreen errors
+    }
+  };
 
   const questionStartTimeRef = useRef(Date.now());
   const storageKey = `aptitude_test_session_${attemptId}`;
@@ -242,7 +332,43 @@ export default function TestEngine({ testId, attemptData, onTestSubmitted, onExi
         </div>
 
         {/* Center: Timer & Controls */}
-        <div className="flex items-center space-x-1.5 sm:space-x-3 shrink-0">
+        <div className="flex items-center space-x-1.5 sm:space-x-2.5 shrink-0">
+          {tabSwitches > 0 && (
+            <span
+              title="Tab switches detected during this session"
+              className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-[11px] font-bold"
+            >
+              <AlertCircle className="w-3.5 h-3.5" /> {tabSwitches} tab switch{tabSwitches > 1 ? 'es' : ''}
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowCalculator((c) => !c)}
+            title="On-Screen Calculator"
+            className="hidden sm:inline-flex p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+          >
+            <Calculator className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowScratchpad((s) => !s)}
+            title="Virtual Rough Sheet"
+            className="hidden sm:inline-flex p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+          >
+            <NotebookPen className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            title="Toggle Fullscreen"
+            className="hidden sm:inline-flex p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+          >
+            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          </button>
+
           {/* Theme Switcher inside Test */}
           {onToggleTheme && (
             <button
@@ -601,6 +727,66 @@ export default function TestEngine({ testId, attemptData, onTestSubmitted, onExi
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* On-Screen Calculator Popup */}
+      {showCalculator && (
+        <div className="fixed bottom-20 left-4 z-50 w-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl p-3 space-y-2">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+            <span>Calculator</span>
+            <button type="button" onClick={() => setShowCalculator(false)} className="cursor-pointer">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-mono text-right text-sm font-bold min-h-[38px] overflow-x-auto">
+            {calcExpr || '0'}
+          </div>
+          <div className="grid grid-cols-4 gap-1.5 text-xs font-bold">
+            {['7', '8', '9', '/', '4', '5', '6', '*', '1', '2', '3', '-', '0', '.', 'C', '+'].map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => (k === 'C' ? setCalcExpr('') : setCalcExpr((p) => p + k))}
+                className="py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+              >
+                {k}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setCalcExpr((p) => safeCalcEvaluate(p))}
+              className="col-span-4 py-2 rounded-lg bg-[#0071e3] text-white cursor-pointer"
+            >
+              =
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Virtual Rough Sheet / Scratchpad */}
+      {showScratchpad && (
+        <div className="fixed bottom-20 right-4 z-50 w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl p-3 space-y-2">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+            <span>Rough Sheet / Scratchpad</span>
+            <button type="button" onClick={() => setShowScratchpad(false)} className="cursor-pointer">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <textarea
+            rows={8}
+            value={scratchpadText}
+            onChange={(e) => setScratchpadText(e.target.value)}
+            placeholder="Write rough calculations here (auto-saved)..."
+            className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => setScratchpadText('')}
+            className="text-[11px] font-semibold text-rose-600 cursor-pointer"
+          >
+            Clear Sheet
+          </button>
         </div>
       )}
 

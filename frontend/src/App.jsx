@@ -5,6 +5,7 @@ import HomeView from './components/HomeView';
 import LearnHub from './components/LearnHub';
 import PracticeHub from './components/PracticeHub';
 import RevisionHub from './components/RevisionHub';
+import CommunityResourcesHub from './components/CommunityResourcesHub';
 import DoubtAssistant from './components/DoubtAssistant';
 import Dashboard from './components/Dashboard';
 import TestList from './components/TestList';
@@ -307,6 +308,13 @@ export default function App() {
 
         {currentView === 'revision' && currentUser && (
           <RevisionHub userId={currentUser?.id} />
+        )}
+
+        {currentView === 'community' && (
+          <CommunityResourcesHub
+            currentUser={currentUser}
+            onOpenLearn={() => setCurrentView('learn')}
+          />
         )}
 
         {currentView === 'dashboard' && needsProfileCompletion && (

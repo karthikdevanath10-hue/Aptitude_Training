@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Bell,
   Flame,
   LogOut,
   Menu,
@@ -25,6 +26,7 @@ export default function Navbar({
   isAdmin = false,
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showNotifs, setShowNotifs] = useState(false);
 
   const handleNavClick = (target, sectionId = null) => {
     setMobileMenuOpen(false);
@@ -119,6 +121,14 @@ export default function Navbar({
 
           <button
             type="button"
+            onClick={() => handleNavClick('community')}
+            className={linkClass(currentView === 'community')}
+          >
+            Community
+          </button>
+
+          <button
+            type="button"
             onClick={() => handleNavClick('home', 'about')}
             className={linkClass(false)}
           >
@@ -136,6 +146,39 @@ export default function Navbar({
 
         {/* Right Actions */}
         <div className="flex items-center gap-2 shrink-0">
+          {currentUser && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowNotifs((n) => !n)}
+                aria-label="Notifications"
+                title="Notifications"
+                className="p-1.5 rounded-full text-[#6e6e73] hover:text-[#1d1d1f] dark:text-slate-300 dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/10 cursor-pointer relative"
+              >
+                <Bell className="w-4 h-4" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] absolute top-1.5 right-1.5" />
+              </button>
+              {showNotifs && (
+                <div className="absolute right-0 mt-2 w-72 bg-white dark:bg-slate-900 border border-black/[0.08] dark:border-slate-800 rounded-2xl shadow-xl p-3 space-y-2 z-50 text-xs">
+                  <div className="font-bold text-[#1d1d1f] dark:text-white px-1">Notifications</div>
+                  <div className="p-2.5 rounded-xl bg-[#f5f5f7] dark:bg-slate-800/70">
+                    <strong>Daily Streak:</strong> {streak > 0 ? `Keep your ${streak}-day streak alive!` : 'Complete a quick drill today to start your streak.'}
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-[#f5f5f7] dark:bg-slate-800/70">
+                    <strong>Smart Tip:</strong> Review formulas &amp; flashcards inside the Revision tab.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowNotifs(false)}
+                    className="w-full text-center text-[11px] font-semibold text-[#0071e3] pt-1 cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={onToggleTheme}

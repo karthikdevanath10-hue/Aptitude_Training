@@ -22,7 +22,9 @@ import {
 } from '../utils/learningStorage';
 
 export default function RevisionHub({ userId }) {
-  const [subTab, setSubTab] = useState('mistakes'); // 'mistakes' | 'bookmarks' | 'plan'
+  const [subTab, setSubTab] = useState('mistakes'); // 'mistakes' | 'bookmarks' | 'flashcards' | 'plan'
+  const [flashIdx, setFlashIdx] = useState(0);
+  const [flashFlipped, setFlashFlipped] = useState(false);
   const [mistakes, setMistakes] = useState(() => getMistakesQueue(userId));
   const [qBookmarks, setQBookmarks] = useState(() => getBookmarkedQuestions(userId));
   const [fBookmarks, setFBookmarks] = useState(() => getBookmarkedFormulas(userId));
@@ -75,6 +77,7 @@ export default function RevisionHub({ userId }) {
           {[
             { id: 'mistakes', label: `Mistakes (${mistakes.length})` },
             { id: 'bookmarks', label: `Bookmarks (${qBookmarks.length + fBookmarks.length})` },
+            { id: 'flashcards', label: 'Flashcards' },
             { id: 'plan', label: 'Study Plan' },
           ].map((t) => (
             <button
@@ -259,6 +262,70 @@ export default function RevisionHub({ userId }) {
                 ))
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* INTERACTIVE FLASHCARDS */}
+      {subTab === 'flashcards' && (
+        <div className="max-w-xl mx-auto space-y-4">
+          {(() => {
+            const card = FORMULA_LIBRARY[flashIdx % FORMULA_LIBRARY.length];
+            return (
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => setFlashFlipped((f) => !f)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') setFlashFlipped((f) => !f);
+                }}
+                className="card-live bg-white dark:bg-slate-900 border border-black/[0.06] dark:border-slate-800 rounded-3xl p-8 min-h-[220px] flex flex-col justify-between cursor-pointer text-center"
+              >
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#0071e3]">
+                  {card.topic} &bull; Card {(flashIdx % FORMULA_LIBRARY.length) + 1}/{FORMULA_LIBRARY.length}
+                </div>
+                {!flashFlipped ? (
+                  <div className="space-y-2 py-6">
+                    <div className="text-xl font-bold text-[#1d1d1f] dark:text-white">
+                      {card.title}
+                    </div>
+                    <div className="text-xs text-[#6e6e73]">Click card to reveal formula sheet</div>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5 py-4 font-mono text-xs text-[#1d1d1f] dark:text-slate-200 text-left bg-[#f5f5f7] dark:bg-slate-800 p-4 rounded-2xl">
+                    {card.items.map((line, i) => (
+                      <div key={i}>{line}</div>
+                    ))}
+                  </div>
+                )}
+                <div className="text-[11px] text-[#6e6e73]">
+                  {flashFlipped ? 'Click to flip back' : 'Tap to flip'}
+                </div>
+              </div>
+            );
+          })()}
+
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => {
+                setFlashFlipped(false);
+                setFlashIdx((i) => (i - 1 + FORMULA_LIBRARY.length) % FORMULA_LIBRARY.length);
+              }}
+              className="px-4 py-2 rounded-full bg-white dark:bg-slate-900 border border-black/10 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+            >
+              Previous Card
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFlashFlipped(false);
+                setFlashIdx((i) => (i + 1) % FORMULA_LIBRARY.length);
+              }}
+              className="px-4 py-2 rounded-full bg-[#0071e3] text-white text-xs font-semibold cursor-pointer"
+            >
+              Next Card
+            </button>
           </div>
         </div>
       )}
